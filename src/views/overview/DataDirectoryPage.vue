@@ -657,7 +657,7 @@
       </el-form-item>
       <el-form-item label="内容预览明文导出">
         <el-switch v-model="fileExportPlainContent" />
-        <span style="margin-left: 8px; font-size: 12px; color: #909399;">
+        <span style="margin-left: 8px; font-size: 12px; color: var(--info-text);">
           {{ fileExportPlainContent ? '明文导出' : '全 *** 导出' }}
         </span>
       </el-form-item>
@@ -676,6 +676,9 @@ import { ElMessage } from 'element-plus'
 import { getDirectory, getFileDirectory, getFileDirectoryOptions } from '@/api/overview'
 import { getLevels } from '@/api/classification'
 import client from '@/api/client'
+import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT } from '@/utils/chart-palette'
+import { adaptColorForTheme } from '@/utils/color'
+import { levelTextColor, levelColor } from '@/utils/level-colors'
 
 // ===== Tab =====
 const activeTab = ref('database')
@@ -701,9 +704,9 @@ async function loadLevelColors() {
     }
   } catch {
     // fallback 颜色：L1绿色、L2橙色、L3红色
-    levelColorMap['L1'] = '#52C41A'
-    levelColorMap['L2'] = '#FF7A00'
-    levelColorMap['L3'] = '#FF4D4F'
+    levelColorMap['L1'] = '#818CF8'
+    levelColorMap['L2'] = '#4F46E5'
+    levelColorMap['L3'] = '#312E81'
   }
 }
 
@@ -764,21 +767,22 @@ const filterForm = reactive({
 // ===== Helpers =====
 function levelTagType(level: string): 'success' | 'warning' | 'info' | 'danger' | 'primary' | undefined {
   if (!level) return 'info'
-  const color = levelColorMap[level]
-  if (color) {
-    if (color.includes('ff4d4f') || color.includes('ef4444')) return 'danger'
-    if (color.includes('ff7a00') || color.includes('f59e0b')) return 'warning'
-  }
+  // 按级别代码判定语义（不再靠嗅探色值字符串）
+  const v = Number(level.replace(/^L/i, ''))
+  if (Number.isNaN(v)) return 'info'
+  if (v >= 3) return 'danger'
+  if (v === 2) return 'warning'
+  if (v === 1) return 'success'
   return 'info'
 }
 
 function getLevelBadgeStyle(level: string): Record<string, string> {
   const color = levelColorMap[level]
-  if (!color) return { backgroundColor: '#6b7280', color: '#fff' }
-  // 白色文字，背景用级别颜色
+  if (!color) return { backgroundColor: CHART_SEMANTIC.neutral(), color: CHART_BG.surface() }
+  // 底色 = DB 真值；文字色由底色自动计算
   return {
-    backgroundColor: color,
-    color: '#fff',
+    backgroundColor: levelColor(level, color),
+    color: levelTextColor(level, color),
     borderRadius: '4px',
   }
 }
@@ -1333,27 +1337,27 @@ function fileJsonToCsv(items: any[]): string {
 .data-table th,
 .data-table td {
   padding: 8px 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--border-default);
   text-align: left;
   font-size: 13px;
   line-height: 1.5;
-  background: #fff;
+  background: var(--bg-surface);
   white-space: nowrap;
 }
 
 .data-table tbody tr:nth-child(even) td {
-  background: #fafafa;
+  background: var(--bg-canvas);
 }
 
 .data-table tbody tr:hover td {
-  background: #f5f7fa;
+  background: var(--bg-canvas);
 }
 
 /* 表头样式 */
 .data-table th {
-  background: #f5f7fa;
+  background: var(--bg-canvas);
   font-weight: 600;
-  color: #303133;
+  color: var(--fg-default);
   white-space: nowrap;
 }
 
@@ -1368,13 +1372,13 @@ function fileJsonToCsv(items: any[]): string {
 
 /* 空值显示 */
 .empty-cell {
-  color: #d1d5db;
+  color: var(--fg-disabled);
 }
 
 /* 空行 */
 .empty-row {
   text-align: center;
-  color: #909399;
+  color: var(--info-text);
   padding: 40px 0;
 }
 
@@ -1386,9 +1390,9 @@ function fileJsonToCsv(items: any[]): string {
   font-size: 12px;
   line-height: 16px;
 }
-.tag-danger { background: #fef0f0; color: #ff4d4f; }
-.tag-info { background: #f4f4f5; color: #909399; }
-.tag-success { background: #f0f9eb; color: #52c41a; }
-.tag-warning { background: #fff7e6; color: #ff7a00; }
+.tag-danger { background: var(--danger-subtle); color: var(--danger-text); }
+.tag-info { background: var(--bg-surface-sunken); color: var(--info-text); }
+.tag-success { background: var(--success-subtle); color: var(--success-text); }
+.tag-warning { background: var(--warning-subtle); color: var(--warning-text); }
 </style>
 

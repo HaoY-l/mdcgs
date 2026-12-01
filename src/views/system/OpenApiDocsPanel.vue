@@ -175,7 +175,7 @@
                   <el-table-column prop="type" label="类型" width="100" />
                   <el-table-column label="必填" width="70" align="center">
                     <template #default="{ row }">
-                      <span :style="{ color: row.required ? '#f56c6c' : '#909399' }">{{ row.required ? '是' : '否' }}</span>
+                      <span :style="{ color: row.required ? 'var(--danger-text)' : 'var(--info-text)' }">{{ row.required ? '是' : '否' }}</span>
                     </template>
                   </el-table-column>
                   <el-table-column prop="default" label="默认值" width="100" />
@@ -375,6 +375,7 @@ import {
 } from '@/api/openApi'
 import { getApiKeys } from '@/api/system'
 import { getTemplates } from '@/api/classification'
+import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT } from '@/utils/chart-palette'
 
 /** 密钥列表项（与后端 /api-keys 返回结构一致） */
 interface ApiKeyItem {
@@ -663,8 +664,8 @@ onMounted(async () => {
 
 <style scoped>
 .open-api-docs {
-  --doc-border: var(--el-border-color-lighter, #ebeef5);
-  --doc-muted: var(--el-text-color-secondary, #909399);
+  --doc-border: var(--el-border-color-lighter);
+  --doc-muted: var(--el-text-color-secondary, CHART_TEXT.subtle());
 }
 
 /* ===== 地址栏 ===== */
@@ -676,7 +677,7 @@ onMounted(async () => {
   gap: 12px;
   padding: 12px 16px;
   margin-bottom: 16px;
-  background: var(--color-surface-muted, #f5f7fa);
+  background: var(--bg-surface-sunken, var(--bg-canvas));
   border: 1px solid var(--doc-border);
   border-radius: 8px;
 }
@@ -700,7 +701,7 @@ onMounted(async () => {
 .addr-value {
   font-family: monospace;
   font-size: 12px;
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
   word-break: break-all;
 }
 .addr-actions {
@@ -715,7 +716,7 @@ onMounted(async () => {
 }
 .rate-limit-hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--info-text);
 }
 .section-card {
   margin-bottom: 16px;
@@ -753,7 +754,7 @@ onMounted(async () => {
 .qs-code {
   font-family: monospace;
   font-size: 12px;
-  background: var(--color-surface-muted, #f5f7fa);
+  background: var(--bg-surface-sunken, var(--bg-canvas));
   padding: 3px 8px;
   border-radius: 4px;
 }
@@ -806,17 +807,17 @@ onMounted(async () => {
   border-bottom: none;
 }
 .ep-row:hover {
-  background: var(--el-color-primary-light-9, #ecf5ff);
+  background: var(--el-color-primary-light-9, var(--accent-subtle));
 }
 .ep-row-path {
   font-family: monospace;
   font-size: 12.5px;
-  color: var(--el-text-color-primary, #303133);
+  color: var(--el-text-color-primary, var(--fg-default));
   flex: none;
 }
 .ep-row-name {
   font-size: 13px;
-  color: var(--el-text-color-regular, #606266);
+  color: var(--el-text-color-regular, var(--fg-muted));
   flex: none;
 }
 .ep-row-desc {
@@ -829,7 +830,7 @@ onMounted(async () => {
   min-width: 0;
 }
 .ep-row-arrow {
-  color: var(--el-text-color-placeholder, #c0c4cc);
+  color: var(--el-text-color-placeholder, var(--fg-disabled));
   flex: none;
 }
 
@@ -843,15 +844,15 @@ onMounted(async () => {
   font-size: 11px;
   font-weight: 700;
   font-family: monospace;
-  color: #fff;
-  background: #909399;
+  color: var(--fg-inverse);
+  background: CHART_TEXT.subtle();
   flex: none;
 }
 .method-badge.get {
-  background: #67c23a;
+  background: var(--success-solid);
 }
 .method-badge.post {
-  background: #409eff;
+  background: var(--accent-solid);
 }
 
 /* ===== 展开区 ===== */
@@ -862,11 +863,11 @@ onMounted(async () => {
   border-bottom: none;
 }
 .ep-item.expanded > .ep-row {
-  background: var(--el-color-primary-light-9, #ecf5ff);
+  background: var(--el-color-primary-light-9, var(--accent-subtle));
 }
 .ep-expand {
   padding: 14px 16px 18px 16px;
-  background: var(--color-surface-muted, #f5f7fa);
+  background: var(--bg-surface-sunken, var(--bg-canvas));
   border-top: 1px dashed var(--doc-border);
 }
 .ep-expand-head {
@@ -884,7 +885,7 @@ onMounted(async () => {
   margin: 0 0 8px;
   font-size: 12px;
   line-height: 1.7;
-  color: var(--el-text-color-regular, #606266);
+  color: var(--el-text-color-regular, var(--fg-muted));
 }
 .ep-tabs :deep(.el-tabs__header) {
   margin-bottom: 10px;
@@ -917,7 +918,7 @@ onMounted(async () => {
 .dbg-key-name {
   font-size: 13px;
   font-weight: 600;
-  color: var(--el-text-color-primary, #303133);
+  color: var(--el-text-color-primary, var(--fg-default));
 }
 .dbg-hint {
   font-size: 12px;
@@ -936,7 +937,7 @@ onMounted(async () => {
 .dbg-req-line {
   font-family: monospace;
   font-size: 12px;
-  color: var(--el-text-color-primary, #303133);
+  color: var(--el-text-color-primary, var(--fg-default));
   word-break: break-all;
 }
 .dbg-elapsed {
@@ -961,8 +962,8 @@ onMounted(async () => {
 .code-block {
   margin: 0;
   padding: 12px 14px;
-  background: #0f172a;
-  color: #e2e8f0;
+  background: CHART_TEXT.default();
+  color: CHART_BORDER.default();
   border-radius: 6px;
   font-family: "SFMono-Regular", Menlo, Consolas, "Courier New", monospace;
   font-size: 12px;

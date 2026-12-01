@@ -29,7 +29,7 @@
 
       <!-- 类型说明 -->
       <div v-if="selectedTypeDesc" class="type-desc">
-        <el-icon color="#909399" :size="14"><InfoFilled /></el-icon>
+        <el-icon color=CHART_TEXT.subtle() :size="14"><InfoFilled /></el-icon>
         <span>{{ selectedTypeDesc }}</span>
       </div>
 
@@ -59,7 +59,7 @@
       <!-- 文件数据脱敏 -->
       <el-form-item label="文件数据脱敏">
         <el-switch v-model="form.mask_file_content" />
-        <span style="margin-left: 8px; color: #909399; font-size: 12px;">开启后将隐藏文件内容摘要</span>
+        <span style="margin-left: 8px; color: var(--info-text); font-size: 12px;">开启后将隐藏文件内容摘要</span>
       </el-form-item>
 
       <!-- 备注 -->
@@ -94,18 +94,18 @@
     <div v-if="generateResult" style="text-align: center; padding: 16px 0;">
       <el-icon
         :size="52"
-        :color="generateResult.status === 'completed' ? '#52c41a' : '#faad14'"
+        :color="generateResult.status === 'completed' ? 'var(--success-text)' : 'var(--warning-text)'"
       >
         <CircleCheckFilled v-if="generateResult.status === 'completed'" />
         <WarningFilled v-else />
       </el-icon>
-      <p style="margin-top: 16px; font-size: 16px; font-weight: 600; color: #1a1a2e;">
+      <p style="margin-top: 16px; font-size: 16px; font-weight: 600; color: var(--fg-default);">
         {{ generateResult.status === 'completed' ? '报告生成成功' : '报告生成中' }}
       </p>
-      <p style="margin-top: 8px; font-size: 13px; color: #666;">
+      <p style="margin-top: 8px; font-size: 13px; color: var(--info-text);">
         {{ generateResult.message }}
       </p>
-      <p v-if="generateResult.report_no" style="margin-top: 6px; font-size: 12px; color: #999;">
+      <p v-if="generateResult.report_no" style="margin-top: 6px; font-size: 12px; color: var(--fg-placeholder);">
         报告编号：{{ generateResult.report_no }}
       </p>
     </div>
@@ -127,6 +127,7 @@ import { ref, computed, watch } from 'vue'
 import { InfoFilled, CircleCheckFilled, WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { generateReport, getReportTypes, type ReportType, type ReportFormat, type ReportTypeOption, type GenerateResult } from '@/api/reports'
+import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT } from '@/utils/chart-palette'
 
 const props = defineProps<{ modelValue: boolean }>()
 const emit = defineEmits<{
@@ -236,10 +237,10 @@ watch(visible, async (val) => {
   align-items: flex-start;
   gap: 6px;
   padding: 8px 12px;
-  background: #f5f7fa;
+  background: var(--bg-canvas);
   border-radius: 6px;
   font-size: 12px;
-  color: #909399;
+  color: var(--info-text);
   margin: -8px 0 16px 0;
   line-height: 1.5;
 }

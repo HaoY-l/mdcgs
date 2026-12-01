@@ -43,8 +43,8 @@ defineExpose({
 
 <style scoped>
 .chart-card {
-  background: var(--color-surface-white);
-  border: 1px solid var(--color-border-default);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-card);
   overflow: hidden;
   transition: box-shadow var(--transition-base);
@@ -59,13 +59,13 @@ defineExpose({
   align-items: center;
   justify-content: space-between;
   padding: var(--spacing-12) var(--spacing-16);
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .chart-card-title {
   font-size: var(--font-size-14);
   font-weight: var(--font-weight-600);
-  color: var(--color-text-primary);
+  color: var(--fg-default);
 }
 
 .chart-card-extra {

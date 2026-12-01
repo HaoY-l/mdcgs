@@ -48,9 +48,9 @@
         :border="border"
         @selection-change="onSelectionChange"
         :header-cell-style="{
-          background: 'var(--color-surface-muted)',
+          background: 'var(--bg-surface-sunken)',
           fontWeight: 600,
-          color: 'var(--color-text-secondary)',
+          color: 'var(--fg-muted)',
           fontSize: '13px',
         }"
       >
@@ -197,8 +197,8 @@ defineExpose({
 
 <style scoped>
 .data-table-wrapper {
-  background: var(--color-surface-white);
-  border: 1px solid var(--color-border-default);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-card);
   overflow: hidden;
   transition: box-shadow var(--transition-base);
@@ -215,8 +215,8 @@ defineExpose({
   justify-content: space-between;
   gap: var(--spacing-12);
   padding: var(--spacing-12) var(--spacing-16);
-  background: var(--color-surface-white);
-  border-bottom: 1px solid var(--color-border-light);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-wrap: wrap;
 }
 
@@ -242,17 +242,17 @@ defineExpose({
   align-items: center;
   justify-content: space-between;
   padding: var(--spacing-8) var(--spacing-16);
-  background: var(--color-primary-50);
-  border-bottom: 1px solid var(--color-primary-200);
+  background: var(--accent-subtle);
+  border-bottom: 1px solid var(--accent-subtle-hover);
   font-size: var(--font-size-13);
 }
 
 .batch-bar-info {
-  color: var(--color-text-secondary);
+  color: var(--fg-muted);
 }
 
 .batch-bar-info strong {
-  color: var(--color-primary-600);
+  color: var(--accent-text);
 }
 
 .batch-bar-actions {
@@ -272,8 +272,8 @@ defineExpose({
   justify-content: flex-end;
   align-items: center;
   padding: var(--spacing-12) var(--spacing-16);
-  border-top: 1px solid var(--color-border-light);
-  background: var(--color-surface-white);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
 }
 
 /* Empty State */

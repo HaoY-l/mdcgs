@@ -322,7 +322,7 @@
               />
             </el-select>
           </div>
-          <el-table :data="columns" stripe style="width: 100%" v-loading="columnsLoading" max-height="500" :header-cell-style="{ background: '#f5f7fa', color: '#606266' }" @selection-change="handleSelectionChange">
+          <el-table :data="columns" stripe style="width: 100%" v-loading="columnsLoading" max-height="500" :header-cell-style="{ background: 'var(--bg-canvas)', color: 'var(--fg-muted)' }" @selection-change="handleSelectionChange">
             <el-table-column type="selection" width="45" fixed />
             <el-table-column type="index" label="序号" width="60" fixed />
             <el-table-column label="字段名" min-width="140" fixed show-overflow-tooltip>
@@ -341,7 +341,7 @@
                   :title="row.manual_type ? '已变更或确认' : '双击确认'"
                   @dblclick.stop="!row.manual_type && handleConfirmWithSource(row, 'system')"
                 >{{ row.system_type }}</span>
-                <span v-else style="color:#999">-</span>
+                <span v-else style="color:var(--fg-placeholder)">-</span>
               </template>
             </el-table-column>
             <el-table-column label="AI分类" min-width="100" show-overflow-tooltip>
@@ -356,7 +356,7 @@
                     <span>{{ getDisplayAiCategory(row.ai_category) }}</span>
                   </el-tooltip>
                 </span>
-                <span v-else style="color:#c0c4cc">-</span>
+                <span v-else style="color:var(--fg-disabled)">-</span>
               </template>
             </el-table-column>
             <el-table-column label="人工确认" min-width="100" show-overflow-tooltip>
@@ -382,7 +382,7 @@
                 >
                   {{ row.level }}
                 </span>
-                <span v-else style="color:#999">-</span>
+                <span v-else style="color:var(--fg-placeholder)">-</span>
               </template>
             </el-table-column>
             <el-table-column label="是否敏感" min-width="80" align="center">
@@ -639,7 +639,7 @@
 
     <!-- 样本弹窗 -->
     <el-dialog v-model="showSampleDialog" title="样本数据" width="600px">
-      <div style="font-size: 13px; color: #909399; margin-bottom: 12px; padding: 0 4px;">
+      <div style="font-size: 13px; color: var(--info-text); margin-bottom: 12px; padding: 0 4px;">
         每个字段最多采集5条样本数据 📊
       </div>
       <div v-loading="sampleLoading">
@@ -785,10 +785,14 @@ import {
   getHistoryDetail,
   compareHistory,
 } from '@/api/task'
-import { getLevels, getMaskingRules, getEncryptionTypes } from '@/api/classification'
+import { getMaskingRules, getEncryptionTypes } from '@/api/classification'
+import { loadLevels, levels as sharedLevels } from '@/composables/useLevels'
 import { confirmMask, confirmEncrypt } from '@/api/task'
 import { getSettings } from '@/api/system'
 import * as echarts from 'echarts'
+import { getChartPalette, CHART_BG, CHART_SEMANTIC, CHART_TEXT, onThemeChange, tooltipConfig, gradient } from '@/utils/chart-palette'
+import { adaptColorForTheme } from '@/utils/color'
+import { levelTextColor, levelColor } from '@/utils/level-colors'
 
 const route = useRoute()
 const router = useRouter()
@@ -1053,29 +1057,32 @@ function getAiSensitiveFromCategory(aiCategory: any): boolean {
 
 function getLevelBadgeStyle(level: string): Record<string, string> {
   const color = levelColorMap.value[level]
-  if (!color) return { backgroundColor: '#6b7280', color: '#fff' }
+  if (!color) return { backgroundColor: CHART_SEMANTIC.neutral(), color: CHART_BG.surface() }
   return {
-    backgroundColor: color,
-    color: '#fff',
+    backgroundColor: levelColor(level, color),
+    color: levelTextColor(level, color),
     borderRadius: '4px',
   }
 }
 
 async function loadLevelColors() {
+  // 分级数据由 useLevels 单例加载（模块自动加载 + 本页调用共享同一请求），
+  // 这里只做本地颜色映射，不再单独请求 /levels
   try {
-    const res = await getLevels()
-    const data = res.data || []
-    for (const l of data) {
+    await loadLevels()
+    const map: Record<string, string> = {}
+    for (const l of sharedLevels.value) {
       if (l.level_code && l.color) {
-        levelColorMap.value[l.level_code] = l.color
+        map[l.level_code] = adaptColorForTheme(l.color)
       }
     }
+    levelColorMap.value = map
   } catch {
     // fallback
     levelColorMap.value = {
-      'L1': '#52C41A',
-      'L2': '#FF7A00',
-      'L3': '#FF4D4F',
+      'L1': '#0F766E',
+      'L2': '#B45309',
+      'L3': '#DC2626',
     }
   }
 }
@@ -1130,17 +1137,19 @@ async function fetchTaskDetail() {
     taskStats.processed_tables = res.data?.processed_tables ?? 0
     taskStats.sensitive_tables = res.data?.sensitive_tables ?? 0
     taskStats.classified_fields = res.data?.classified_fields ?? 0
+    return res.data
   } finally {
     loading.value = false
   }
 }
 
-async function loadOptions() {
+async function loadOptions(templateId?: number | null) {
   try {
-    const res = await getTaskDetail(taskId)
-    if (res.data?.template_id) {
+    // 模板 id 复用已加载的任务详情，避免重复请求 /classification-tasks/{id}
+    const tid = templateId ?? taskDetail.value?.template_id
+    if (tid) {
       const { getDataTypes } = await import('@/api/classification')
-      const dtRes = await getDataTypes(res.data.template_id, { page_size: 100 })
+      const dtRes = await getDataTypes(tid, { page_size: 100 })
       if (Array.isArray(dtRes.data)) {
         dataTypeOptions.value = dtRes.data.map((d: any) => d.name || d)
       } else if (dtRes.data?.items) {
@@ -1150,7 +1159,7 @@ async function loadOptions() {
       // Also load category tree for the change dialog
       try {
         const { getCategoryTree } = await import('@/api/classification')
-        const catRes = await getCategoryTree(res.data.template_id)
+        const catRes = await getCategoryTree(tid)
         const cats = catRes.data || []
 
         function flattenCategories(items: any[], parentName = '', level = 0): any[] {
@@ -1181,14 +1190,8 @@ async function loadOptions() {
         categoryTreeForSelect.value = treeData
       } catch { /* ignore */ }
     }
-    const lvRes = await getLevels()
-    if (Array.isArray(lvRes.data)) {
-      levelOptions.value = lvRes.data
-    } else if (lvRes.data?.items) {
-      levelOptions.value = lvRes.data.items
-    } else {
-      levelOptions.value = lvRes.data || []
-    }
+    // 分级选项复用共享数据，不再单独请求 /levels
+    levelOptions.value = sharedLevels.value.length ? sharedLevels.value : []
   } catch {
     dataTypeOptions.value = ['PII', 'PHI', 'PCI', 'Financial', 'Public', 'Internal']
     levelOptions.value = [{ id: 1, name: 'L0' }, { id: 2, name: 'L1' }, { id: 3, name: 'L2' }, { id: 4, name: 'L3' }, { id: 5, name: 'L4' }]
@@ -1863,13 +1866,13 @@ function renderCharts() {
     if (chartInstance1) chartInstance1.dispose()
     chartInstance1 = echarts.init(typeRatioCanvas.value as HTMLDivElement)
     chartInstance1.setOption({
-      tooltip: { trigger: 'item' },
+      tooltip: tooltipConfig('item'),
       legend: { type: 'scroll', right: 0, top: 0, bottom: 0, orient: 'vertical' },
       series: [{
         type: 'pie', radius: ['30%', '60%'],
         center: ['40%', '50%'],
         data: typeRatioChartData.labels.map((l, i) => ({ name: l, value: typeRatioChartData.values[i] || 0 })),
-        color: ['#409EFF', '#67C23A', '#E6A23C', '#F56C6C', '#909399'],
+        color: getChartPalette(),
       }],
     })
   }
@@ -1877,10 +1880,10 @@ function renderCharts() {
     if (chartInstance2) chartInstance2.dispose()
     chartInstance2 = echarts.init(levelDistCanvas.value as HTMLDivElement)
     chartInstance2.setOption({
-      tooltip: { trigger: 'axis' },
+      tooltip: tooltipConfig('axis'),
       xAxis: { type: 'category', data: levelDistChartData.labels },
       yAxis: { type: 'value' },
-      series: [{ type: 'bar', data: levelDistChartData.values, itemStyle: { color: '#409EFF' } }],
+      series: [{ type: 'bar', data: levelDistChartData.values, itemStyle: { color: gradient(CHART_SEMANTIC.primary(), 0.92, 0.55) } }],
     })
   }
 }
@@ -2037,18 +2040,30 @@ async function refreshAll() {
   ])
 }
 
+
+/* ── 主题切换 → 重绘图表（ECharts 的颜色在 setOption 时固化，需重新绘制）── */
+let stopThemeWatch: (() => void) | null = null
+onMounted(() => {
+  stopThemeWatch = onThemeChange(() => { renderCharts() })
+})
+
 onMounted(async () => {
-  await fetchTaskDetail()
-  await loadOptions()
-  await loadMaskingRules()
-  await loadEncryptionTypes()
-  await loadLevelColors()
-  // 首次加载当前标签页的数据
-  await fetchTables()
+  // 任务详情必须先行（模板 id 依赖它）；
+  // 其余互不依赖的请求并行发出，避免串行等待叠加
+  const detail = await fetchTaskDetail()
+  await Promise.all([
+    loadOptions(detail?.template_id),
+    loadMaskingRules(),
+    loadEncryptionTypes(),
+    loadLevelColors(),
+    // 首次加载当前标签页的数据
+    fetchTables(),
+  ])
   startProgressPolling()
 })
 
 onUnmounted(() => {
+  stopThemeWatch?.()
   if (progressTimer) clearInterval(progressTimer)
   if (chartInstance1) chartInstance1.dispose()
   if (chartInstance2) chartInstance2.dispose()
@@ -2118,7 +2133,7 @@ onUnmounted(() => {
 .log-container {
   max-height: 500px;
   overflow-y: auto;
-  background: #fafafa;
+  background: var(--bg-canvas);
   border-radius: 4px;
   padding: 8px;
 }
@@ -2160,23 +2175,23 @@ onUnmounted(() => {
 }
 
 .type-tag {
-  background: #ecf5ff;
-  color: #409eff;
+  background: var(--accent-subtle);
+  color: var(--accent-text);
   padding: 2px 8px;
   border-radius: 4px;
   font-size: 12px;
 }
 
 .manual-type {
-  background: #f0f9eb;
-  color: #67c23a;
+  background: var(--success-subtle);
+  color: var(--success-text);
   padding: 2px 8px;
   border-radius: 4px;
   font-size: 12px;
 }
 
 .column-name {
-  color: #409eff;
+  color: var(--accent-text);
   cursor: default;
 }
 
@@ -2197,11 +2212,11 @@ onUnmounted(() => {
 }
 
 .summary-card {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--accent-solid) 0%, var(--accent-bright) 100%);
   border-radius: 12px;
   padding: 20px;
   text-align: center;
-  color: #fff;
+  color: var(--fg-inverse);
 }
 
 .summary-card .summary-label {
@@ -2216,15 +2231,15 @@ onUnmounted(() => {
 }
 
 .summary-card .summary-value.success {
-  color: #67c23a;
+  color: var(--success-text);
 }
 
 .summary-card .summary-value.danger {
-  color: #f56c6c;
+  color: var(--danger-text);
 }
 
 .summary-card .summary-value.warning {
-  color: #e6a23c;
+  color: var(--warning-text);
 }
 
 .stats-charts {
@@ -2234,7 +2249,7 @@ onUnmounted(() => {
 }
 
 .chart-card {
-  background: #fff;
+  background: var(--bg-surface);
   border-radius: 12px;
   padding: 20px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
@@ -2243,10 +2258,10 @@ onUnmounted(() => {
 .chart-card h4 {
   margin: 0 0 16px;
   font-size: 15px;
-  color: #303133;
+  color: var(--fg-default);
   font-weight: 500;
   padding-bottom: 12px;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 1px solid var(--border-default);
 }
 
 .chart-container {
@@ -2269,7 +2284,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
-  background: #f5f7fa;
+  background: var(--bg-canvas);
   border-radius: 4px;
   margin-top: 12px;
 }
@@ -2283,21 +2298,21 @@ onUnmounted(() => {
 }
 
 .confirm-option-card {
-  border: 2px solid #ebeef5;
+  border: 2px solid var(--border-default);
   border-radius: 8px;
   padding: 14px 16px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: color, background-color, border-color, box-shadow, transform, opacity 0.2s;
 }
 
 .confirm-option-card:hover {
-  border-color: #409eff;
-  background: #f0f7ff;
+  border-color: var(--accent-solid);
+  background: var(--bg-canvas);
 }
 
 .confirm-option-card.selected {
-  border-color: #409eff;
-  background: #ecf5ff;
+  border-color: var(--accent-solid);
+  background: var(--accent-subtle);
 }
 
 .confirm-option-header {
@@ -2309,7 +2324,7 @@ onUnmounted(() => {
 
 .confirm-option-hint {
   font-size: 12px;
-  color: #c0c4cc;
+  color: var(--fg-disabled);
 }
 
 .confirm-option-body {
@@ -2321,12 +2336,12 @@ onUnmounted(() => {
 .confirm-option-type {
   font-size: 14px;
   font-weight: 500;
-  color: #303133;
+  color: var(--fg-default);
 }
 
 .confirm-option-detail {
   font-size: 12px;
-  color: #909399;
+  color: var(--info-text);
 }
 
 /* 双击确认样式 */
@@ -2335,26 +2350,26 @@ onUnmounted(() => {
   padding: 2px 8px;
   border-radius: 4px;
   font-size: 12px;
-  background: #ecf5ff;
-  color: #409eff;
-  transition: all 0.15s;
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  transition: color, background-color, border-color, box-shadow, transform, opacity 0.15s;
   display: inline-block;
 }
 
 .dblclick-confirm:hover {
-  background: #d9ecff;
+  background: var(--accent-subtle-hover);
 }
 
 .dblclick-confirm.is-locked {
   cursor: not-allowed;
   opacity: 0.6;
-  background: #f5f5f5;
-  color: #909399;
+  background: var(--bg-surface-sunken);
+  color: var(--info-text);
 }
 
 .dblclick-confirm:hover {
-  background: #d9ecff;
-  border-color: #409eff;
+  background: var(--accent-subtle-hover);
+  border-color: var(--accent-solid);
 }
 
 .manual-tag {
@@ -2362,7 +2377,7 @@ onUnmounted(() => {
 }
 
 .batch-actions span {
-  color: #606266;
+  color: var(--fg-muted);
   font-size: 14px;
 }
 </style>

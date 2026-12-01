@@ -48,8 +48,8 @@ withDefaults(defineProps<{
   trend?: TrendInfo | null
   loading?: boolean
 }>(), {
-  color: 'var(--color-text-primary)',
-  bg: 'var(--color-surface-muted)',
+  color: 'var(--fg-default)',
+  bg: 'var(--bg-surface-sunken)',
 })
 </script>
 
@@ -59,15 +59,15 @@ withDefaults(defineProps<{
   align-items: flex-start;
   gap: var(--spacing-16);
   padding: var(--spacing-16);
-  background: var(--color-surface-white);
-  border: 1px solid var(--color-border-default);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-card);
-  transition: all var(--transition-base);
+  transition: color, background-color, border-color, box-shadow, transform, opacity var(--transition-base);
 }
 
 .stat-card:hover {
   box-shadow: var(--shadow-elevated);
-  border-color: var(--color-border-hover);
+  border-color: var(--border-strong);
 }
 
 .stat-card-icon {
@@ -100,7 +100,7 @@ withDefaults(defineProps<{
 .stat-label {
   font-size: var(--font-size-13);
   font-weight: var(--font-weight-500);
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
   margin-bottom: var(--spacing-4);
   white-space: nowrap;
   overflow: hidden;
@@ -124,19 +124,19 @@ withDefaults(defineProps<{
 }
 
 .stat-trend--up {
-  color: var(--color-success-500);
+  color: var(--success-solid);
 }
 
 .stat-trend--down {
-  color: var(--color-danger-500);
+  color: var(--danger-solid);
 }
 
 .stat-trend--flat {
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
 }
 
 .stat-trend-label {
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
   font-weight: var(--font-weight-400);
 }
 

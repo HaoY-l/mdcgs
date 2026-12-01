@@ -107,13 +107,13 @@
             <span>
               数据库名
               <el-tooltip v-if="form.asset_type === 'oracle'" placement="top" :content="'Oracle 中作为 Schema/用户名过滤（如：BUS_USER），仅扫描该 Schema 下的表。不填则扫描所有业务 Schema。'">
-                <el-icon style="margin-left: 4px; color: #909399; cursor: help; font-size: 14px; vertical-align: -2px;"><WarningFilled /></el-icon>
+                <el-icon style="margin-left: 4px; color: var(--info-text); cursor: help; font-size: 14px; vertical-align: -2px;"><WarningFilled /></el-icon>
               </el-tooltip>
               <el-tooltip v-else placement="top" :enterable="false">
                 <template #content>
                   支持逗号分隔多个数据库，如：db1,db2,db3<br/>不填则扫描所有业务库
                 </template>
-                <el-icon style="margin-left: 4px; color: #909399; cursor: help; font-size: 14px; vertical-align: -2px;"><QuestionFilled /></el-icon>
+                <el-icon style="margin-left: 4px; color: var(--info-text); cursor: help; font-size: 14px; vertical-align: -2px;"><QuestionFilled /></el-icon>
               </el-tooltip>
             </span>
           </template>
@@ -130,7 +130,7 @@
             <span>
               服务名
               <el-tooltip placement="top" :content="'Oracle 连接用服务名，即数据库实例的监听服务名。常见值：ORCL（11g）、XE（11g Express）、FREEPDB1（23c）、ORCLPDB1（12c/19c PDB）。同一 IP+端口下部署了多个实例时，用不同的服务名区分，需填写。注意：服务名区分大小写，请与 lsnrctl status 中的写法完全一致。'">
-                <el-icon style="margin-left: 4px; color: #909399; cursor: help; font-size: 14px; vertical-align: -2px;"><WarningFilled /></el-icon>
+                <el-icon style="margin-left: 4px; color: var(--info-text); cursor: help; font-size: 14px; vertical-align: -2px;"><WarningFilled /></el-icon>
               </el-tooltip>
             </span>
           </template>
@@ -194,7 +194,7 @@
         </el-row>
         <el-form-item label="采集样本数量">
           <el-input-number v-model="form.sample_count" :min="1" :max="100" style="width: 140px" />
-          <span style="margin-left: 8px; color: #909399; font-size: 12px">每个字段采集的样本数据条数，默认5条</span>
+          <span style="margin-left: 8px; color: var(--info-text); font-size: 12px">每个字段采集的样本数据条数，默认5条</span>
         </el-form-item>
         <el-form-item v-if="!isOfflineAsset">
           <el-button size="small" @click="testConnectionHandler">测试连接</el-button>
@@ -707,7 +707,7 @@ onUnmounted(() => {
   display: inline-block;
   width: 12px;
   height: 12px;
-  border: 2px solid #e6a23c;
+  border: 2px solid var(--warning-solid);
   border-top-color: transparent;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -723,38 +723,38 @@ onUnmounted(() => {
   gap: 20px;
   padding: 8px 4px;
 }
-.asset-tabs { background: #fff; }
+.asset-tabs { background: var(--bg-surface); }
 .toolbar { margin-bottom: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .asset-type-card {
   flex: 1;
   min-width: 0;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--border-default);
   border-radius: 8px;
   padding: 28px 20px;
   text-align: center;
   cursor: pointer;
-  transition: all 0.2s;
-  background: #fff;
+  transition: color, background-color, border-color, box-shadow, transform, opacity 0.2s;
+  background: var(--bg-surface);
 }
 .asset-type-card:hover {
-  border-color: #409eff;
-  background: #f5f9ff;
+  border-color: var(--accent-solid);
+  background: var(--bg-canvas);
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(64, 158, 255, 0.15);
 }
 .card-icon {
-  color: #409eff;
+  color: var(--accent-text);
   margin-bottom: 8px;
 }
 .card-title {
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: var(--fg-default);
   margin-bottom: 4px;
 }
 .card-desc {
   font-size: 12px;
-  color: #909399;
+  color: var(--info-text);
   line-height: 1.5;
 }
 </style>

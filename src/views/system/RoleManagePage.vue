@@ -286,7 +286,7 @@ onMounted(() => {
 <style scoped>
 .permission-section {
   margin-top: 20px;
-  border-top: 1px solid #eee;
+  border-top: 1px solid var(--border-default);
   padding-top: 20px;
 }
 
@@ -299,7 +299,7 @@ onMounted(() => {
 
 .permission-title {
   font-weight: 500;
-  color: #303133;
+  color: var(--fg-default);
 }
 
 .permission-tree {
@@ -309,7 +309,7 @@ onMounted(() => {
 
 .permission-tree :deep(.el-collapse-item__header) {
   font-weight: 500;
-  color: #606266;
+  color: var(--fg-muted);
 }
 
 .permission-tree :deep(.el-checkbox) {
@@ -320,7 +320,7 @@ onMounted(() => {
 
 .perm-key {
   font-size: 12px;
-  color: #909399;
+  color: var(--info-text);
   margin-left: 4px;
 }
 </style>

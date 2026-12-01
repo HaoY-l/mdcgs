@@ -12,7 +12,11 @@ export default defineConfig({
       resolvers: [ElementPlusResolver()],
     }),
     Components({
-      resolvers: [ElementPlusResolver()],
+      // main.ts 已全量引入 element-plus/dist/index.css，
+      // 若这里再按需注入组件样式，会生成 el-*.css 等分片并晚于全局主题样式加载，
+      // 导致 element-overrides.css 的主题覆写被 Element Plus 原生样式覆盖。
+      // 故关闭按需样式注入，主题覆写始终生效，同时减少重复 CSS 体积。
+      resolvers: [ElementPlusResolver({ importStyle: false })],
     }),
   ],
   build: {

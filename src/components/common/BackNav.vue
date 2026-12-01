@@ -35,16 +35,16 @@ function handleBack() {
   align-items: center;
   gap: var(--spacing-4);
   font-size: var(--font-size-14);
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
   cursor: pointer;
   margin-bottom: var(--spacing-12);
   padding: var(--spacing-4) var(--spacing-8);
   border-radius: var(--radius-sm);
-  transition: all var(--transition-fast);
+  transition: color, background-color, border-color, box-shadow, transform, opacity var(--transition-fast);
 }
 
 .back-nav:hover {
-  color: var(--color-primary-500);
-  background: var(--color-primary-50);
+  color: var(--accent-solid);
+  background: var(--accent-subtle);
 }
 </style>

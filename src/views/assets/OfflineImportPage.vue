@@ -472,7 +472,7 @@ function goAsset() {
 
 .form-tip {
   font-size: var(--font-size-12);
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
   line-height: 1.6;
   margin-top: 2px;
 }
@@ -489,14 +489,14 @@ function goAsset() {
   margin: -8px 0 18px 120px;
   padding: 12px 14px;
   border-radius: 6px;
-  background: #f5f7fa;
-  border: 1px solid #ebeef5;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-default);
 }
 
 .guide-inline-title {
   font-size: var(--font-size-13);
   font-weight: var(--font-weight-600);
-  color: var(--color-text-primary);
+  color: var(--fg-default);
   margin-bottom: 8px;
 }
 
@@ -504,8 +504,8 @@ function goAsset() {
   margin: 0 0 8px;
   padding: 10px 12px;
   border-radius: 6px;
-  background: #282c34;
-  color: #e6e6e6;
+  background: var(--bg-console);
+  color: var(--fg-console);
   font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
   font-size: 12px;
   line-height: 1.7;
@@ -517,7 +517,7 @@ function goAsset() {
 .guide-notes {
   margin: 0;
   padding-left: 18px;
-  color: var(--color-text-secondary);
+  color: var(--fg-muted);
   font-size: var(--font-size-12);
   line-height: 1.8;
 }

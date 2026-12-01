@@ -30,9 +30,9 @@
             <div v-if="row.status === 'running'" style="display: flex; align-items: center; gap: 8px;">
               <el-progress :percentage="row.progress || 0" :stroke-width="16" style="flex: 1" />
             </div>
-            <span v-else-if="row.status === 'completed'" style="color: #67c23a">已完成</span>
-            <span v-else-if="row.status === 'failed'" style="color: #f56c6c">执行失败</span>
-            <span v-else style="color: #909399">--</span>
+            <span v-else-if="row.status === 'completed'" style="color: var(--success-text)">已完成</span>
+            <span v-else-if="row.status === 'failed'" style="color: var(--danger-text)">执行失败</span>
+            <span v-else style="color: var(--info-text)">--</span>
           </template>
         </el-table-column>
         <el-table-column label="最后执行" min-width="155">
@@ -127,7 +127,7 @@
 • 逗号分隔：192.168.1.1,192.168.1.2
 • 范围：192.168.1.1-192.168.1.50
 最多支持256个IP地址" placement="top" :enterable="false">
-                <el-icon style="cursor: pointer; color: #909399;"><QuestionFilled /></el-icon>
+                <el-icon style="cursor: pointer; color: var(--info-text);"><QuestionFilled /></el-icon>
               </el-tooltip>
             </template>
           </el-input>
@@ -368,5 +368,5 @@ function startAutoRefresh() {
 <style scoped>
 .header-actions { display: flex; align-items: center; gap: 8px; }
 .pagination-wrapper { display: flex; justify-content: center; margin-top: 20px; }
-.form-tip { font-size: 12px; color: #909399; margin-top: 4px; line-height: 1.4; }
+.form-tip { font-size: 12px; color: var(--info-text); margin-top: 4px; line-height: 1.4; }
 </style>

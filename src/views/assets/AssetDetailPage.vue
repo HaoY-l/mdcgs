@@ -38,27 +38,27 @@
             <!-- 数据库行 -->
             <el-table-column type="expand" min-width="30">
               <template #default="{ row }">
-                <div style="padding: 8px 0 8px 20px; background: #fafafa; border-radius: 4px; margin: 4px;">
+                <div style="padding: 8px 0 8px 20px; background: var(--bg-canvas); border-radius: 4px; margin: 4px;">
                   <div v-for="tbl in row.tables" :key="tbl.id" style="margin-bottom: 8px;">
-                    <div @click="toggleTable(tbl.id)" style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #fff; border-radius: 4px; border: 1px solid #e8e8e8; cursor: pointer; user-select: none;">
-                      <el-icon :color="tbl._expanded ? '#409EFF' : '#909399'">
+                    <div @click="toggleTable(tbl.id)" style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--bg-surface); border-radius: 4px; border: 1px solid var(--border-default); cursor: pointer; user-select: none;">
+                      <el-icon :color="tbl._expanded ? 'var(--accent-solid)' : 'var(--fg-subtle)'">
                         <ArrowRight v-if="!tbl._expanded" /><ArrowDown v-else />
                       </el-icon>
-                      <el-icon color="#409EFF"><Folder /></el-icon>
+                      <el-icon color=CHART_TEXT.accent()><Folder /></el-icon>
                       <strong style="flex: 1">{{ tbl.name }}</strong>
                       <el-tag v-if="tbl.comment" size="small" type="info" effect="plain">{{ tbl.comment }}</el-tag>
-                      <span style="color: #909399; font-size: 12px;">{{ tbl.row_count || 0 }} 行</span>
-                      <span style="color: #909399; font-size: 12px;">{{ tbl.columns?.length || 0 }} 字段</span>
+                      <span style="color: var(--info-text); font-size: 12px;">{{ tbl.row_count || 0 }} 行</span>
+                      <span style="color: var(--info-text); font-size: 12px;">{{ tbl.columns?.length || 0 }} 字段</span>
                       <el-tag size="small" :type="tbl._expanded ? 'primary' : 'info'" effect="plain">{{ tbl._expanded ? '收起' : '展开' }}</el-tag>
                     </div>
                     <!-- 字段列表（折叠/展开） -->
                     <div v-show="tbl._expanded && tbl.columns?.length" style="padding: 4px 0 0 24px;">
                       <div v-for="col in tbl.columns" :key="col.id" style="display: flex; align-items: center; gap: 8px; padding: 3px 8px; font-size: 13px;">
-                        <el-icon :size="12" color="#67C23A"><Coin /></el-icon>
+                        <el-icon :size="12" color=CHART_TEXT.success()><Coin /></el-icon>
                         <span style="font-weight: 500; min-width: 120px;">{{ col.name }}</span>
                         <el-tag size="small" effect="plain" class="col-type-tag" :title="col.data_type">{{ col.data_type }}</el-tag>
-                        <span style="color: #909399; flex: 1;">{{ col.comment || '' }}</span>
-                        <span style="color: #909399; font-size: 12px; white-space: nowrap;">{{ tbl.row_count || 0 }} 条</span>
+                        <span style="color: var(--info-text); flex: 1;">{{ col.comment || '' }}</span>
+                        <span style="color: var(--info-text); font-size: 12px; white-space: nowrap;">{{ tbl.row_count || 0 }} 条</span>
                         <el-tag v-if="col.is_primary_key" size="small" type="danger" effect="dark" style="min-width: 32px; text-align: center;">PK</el-tag>
                       </div>
                     </div>
@@ -69,7 +69,7 @@
             <el-table-column label="数据库" min-width="250">
               <template #default="{ row }">
                 <div style="display: flex; align-items: center; gap: 8px;">
-                  <el-icon color="#E6A23C"><FolderOpened /></el-icon>
+                  <el-icon color=CHART_TEXT.warning()><FolderOpened /></el-icon>
                   <strong>{{ row.name }}</strong>
                   <el-tag size="small" type="info" effect="plain">{{ row.charset || 'utf8mb4' }}</el-tag>
                 </div>
@@ -107,11 +107,11 @@
                 <el-table-column prop="value" label="值" min-width="300" />
               </el-table>
             </div>
-            <div v-else-if="sampleColumnId && !sampleLoaded" style="text-align: center; padding: 40px; color: #909399">正在加载样本数据...</div>
-            <div v-else-if="sampleColumnId && sampleLoaded" style="text-align: center; padding: 40px; color: #909399">
+            <div v-else-if="sampleColumnId && !sampleLoaded" style="text-align: center; padding: 40px; color: var(--info-text)">正在加载样本数据...</div>
+            <div v-else-if="sampleColumnId && sampleLoaded" style="text-align: center; padding: 40px; color: var(--info-text)">
               <el-empty description="无样本数据" />
             </div>
-            <div v-else style="text-align: center; padding: 40px; color: #909399">请选择数据库、表和字段查看样本数据</div>
+            <div v-else style="text-align: center; padding: 40px; color: var(--info-text)">请选择数据库、表和字段查看样本数据</div>
           </div>
         </el-tab-pane>
       </el-tabs>
@@ -126,6 +126,7 @@ import { ElMessage } from 'element-plus'
 import { ArrowLeft, ArrowDown, ArrowRight, FolderOpened, Folder, Coin } from '@element-plus/icons-vue'
 import { getAssetDetail, getAssetSamples } from '@/api/assets'
 import { useUserStore } from '@/store/user'
+import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT } from '@/utils/chart-palette'
 
 const route = useRoute()
 const assetId = Number(route.params.id)

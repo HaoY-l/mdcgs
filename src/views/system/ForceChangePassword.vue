@@ -30,6 +30,7 @@ import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { changePassword } from '@/api/auth'
+import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT } from '@/utils/chart-palette'
 
 const router = useRouter()
 const formRef = ref()
@@ -85,22 +86,22 @@ async function handleSubmit() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #0f172a;
+  background: CHART_TEXT.default();
 }
 .change-card {
   width: 480px;
   padding: 40px;
-  background: #1e293b;
+  background: var(--bg-tooltip);
   border-radius: 16px;
   border: 1px solid rgba(255,255,255,0.06);
 }
 .card-header h2 {
-  color: #fff;
+  color: var(--fg-inverse);
   margin: 0 0 12px;
   font-size: 24px;
 }
 .card-header p {
-  color: #94a3b8;
+  color: var(--fg-placeholder);
   margin: 0 0 24px;
   font-size: 14px;
   line-height: 1.5;
@@ -115,13 +116,13 @@ async function handleSubmit() {
   font-weight: 600;
 }
 :deep(.el-input__wrapper) {
-  background: #0f172a;
+  background: CHART_TEXT.default();
   border: 1px solid rgba(255,255,255,0.1);
   box-shadow: none;
   border-radius: 8px;
 }
 :deep(.el-input__inner) {
-  color: #e2e8f0;
+  color: CHART_BORDER.default();
   height: 40px;
 }
 </style>

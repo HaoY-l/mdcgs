@@ -110,6 +110,9 @@ import { ElMessage } from 'element-plus'
 import { getStatistics, getTrend, getTypeRatio, getLevelRatio, getCategoryRatio, getDistribution, invalidateOverviewCache } from '@/api/overview'
 import { getSettings, getBasicSettings } from '@/api/system'
 import { getLevels } from '@/api/classification'
+import { getChartPalette, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT, onThemeChange, gradient, seqColor, seqGradient, CHART_BG, hgradient } from '@/utils/chart-palette'
+import { cssVar } from '@/utils/css-var'
+import { levelChartColor } from '@/utils/level-colors'
 
 // 级别颜色映射（动态加载）
 const levelColorMap = ref<Record<string, string>>({})
@@ -150,12 +153,12 @@ interface StatCard {
 }
 
 const statCards = reactive<StatCard[]>([
-  { key: 'total_assets', label: '资产总数', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>', color: '#2563eb', bg: '#eff6ff', valueAll: null, valueDb: null, valueFile: null, allKey: 'total_assets_all', dbKey: 'total_assets', fileKey: 'file_total_assets' },
-  { key: 'total_columns', label: '数据总数', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>', color: '#8b5cf6', bg: '#f5f3ff', valueAll: null, valueDb: null, valueFile: null, allKey: 'total_items_all', dbKey: 'total_columns', fileKey: 'file_total_blocks' },
-  { key: 'classified_count', label: '已分类数量', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>', color: '#10b981', bg: '#ecfdf5', valueAll: null, valueDb: null, valueFile: null, allKey: 'classified_all', dbKey: 'classified_count', fileKey: 'file_classified_count' },
-  { key: 'sensitive_column_count', label: '敏感数据', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>', color: '#f59e0b', bg: '#fffbeb', valueAll: null, valueDb: null, valueFile: null, allKey: 'sensitive_all', dbKey: 'sensitive_column_count', fileKey: 'file_sensitive_count' },
-  { key: 'sensitive_table_count', label: '敏感表/文件', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>', color: '#ef4444', bg: '#fef2f2', valueAll: null, valueDb: null, valueFile: null, allKey: 'sensitive_tables_files_all', dbKey: 'sensitive_table_count', fileKey: 'file_sensitive_files' },
-  { key: 'sensitive_ratio', label: '敏感占比', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>', color: '#6b7280', bg: '#f3f4f6', valueAll: null, valueDb: null, valueFile: null, allKey: 'sensitive_ratio_all', dbKey: 'sensitive_ratio', fileKey: 'file_sensitive_ratio', isRatio: true },
+  { key: 'total_assets', label: '资产总数', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>', color: 'var(--fg-default)', bg: 'var(--accent-subtle)', valueAll: null, valueDb: null, valueFile: null, allKey: 'total_assets_all', dbKey: 'total_assets', fileKey: 'file_total_assets' },
+  { key: 'total_columns', label: '数据总数', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>', color: 'var(--fg-default)', bg: 'var(--accent-subtle)', valueAll: null, valueDb: null, valueFile: null, allKey: 'total_items_all', dbKey: 'total_columns', fileKey: 'file_total_blocks' },
+  { key: 'classified_count', label: '已分类数量', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>', color: 'var(--fg-default)', bg: 'var(--accent-subtle)', valueAll: null, valueDb: null, valueFile: null, allKey: 'classified_all', dbKey: 'classified_count', fileKey: 'file_classified_count' },
+  { key: 'sensitive_column_count', label: '敏感数据', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>', color: 'var(--danger-text)', bg: 'var(--danger-subtle)', valueAll: null, valueDb: null, valueFile: null, allKey: 'sensitive_all', dbKey: 'sensitive_column_count', fileKey: 'file_sensitive_count' },
+  { key: 'sensitive_table_count', label: '敏感表/文件', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>', color: 'var(--danger-text)', bg: 'var(--danger-subtle)', valueAll: null, valueDb: null, valueFile: null, allKey: 'sensitive_tables_files_all', dbKey: 'sensitive_table_count', fileKey: 'file_sensitive_files' },
+  { key: 'sensitive_ratio', label: '敏感占比', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>', color: 'var(--danger-text)', bg: 'var(--danger-subtle)', valueAll: null, valueDb: null, valueFile: null, allKey: 'sensitive_ratio_all', dbKey: 'sensitive_ratio', fileKey: 'file_sensitive_ratio', isRatio: true },
 ])
 
 // 图表资产类型切换
@@ -194,7 +197,7 @@ let categoryRatioChart: echarts.ECharts | null = null
 let businessDeptDistChart: echarts.ECharts | null = null
 let appSystemDistChart: echarts.ECharts | null = null
 
-const chartColors = ['#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899']
+const chartColors = getChartPalette()
 
 function formatValue(raw: any, isRatio: boolean): string {
   if (raw == null) return '-'
@@ -230,26 +233,25 @@ async function fetchTrend() {
     trendChart?.setOption({
       tooltip: {
         trigger: 'axis',
-        backgroundColor: '#1e293b',
-        borderColor: '#1e293b',
-        textStyle: { color: '#e2e8f0', fontSize: 12 },
+        backgroundColor: cssVar('--bg-tooltip'),
+        borderColor: cssVar('--border-sidebar'),
+        textStyle: { color: CHART_TEXT.onTooltip(), fontSize: 12 },
         formatter: (params: any[]) => {
           const idx = params[0].dataIndex
           return `<div style="font-weight:600">${params[0].axisValue}</div>
-            <div>累计: <span style="color:#2563eb;font-weight:600">${params[0].value}</span></div>
-            <div>当日新增: <span style="color:#10b981;font-weight:600">${dailyChanges[idx] || 0}</span></div>`
+            <div>累计: <span style="color:var(--accent-on-tooltip);font-weight:600">${params[0].value}</span></div>
+            <div>当日新增: <span style="color:var(--success-on-tooltip);font-weight:600">${dailyChanges[idx] || 0}</span></div>`
         }
       },
       grid: { left: 50, right: 16, top: 16, bottom: 28 },
-      xAxis: { type: 'category', data: dates, axisLine: { lineStyle: { color: '#e5e7eb' } }, axisLabel: { fontSize: 11, color: '#9ca3af' } },
-      yAxis: { type: 'value', splitLine: { lineStyle: { color: '#f3f4f6' } }, axisLabel: { fontSize: 11, color: '#9ca3af' } },
+      xAxis: { type: 'category', data: dates, axisLine: { show: false }, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle') } },
+      yAxis: { type: 'value', splitLine: { lineStyle: { color: cssVar('--border-subtle'), type: 'dashed' } }, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle') } },
       series: [{
-        type: 'line', data: values, smooth: true, symbol: 'circle', symbolSize: 6,
-        lineStyle: { color: '#2563eb', width: 2 },
-        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-          { offset: 0, color: 'rgba(37,99,235,0.15)' }, { offset: 1, color: 'rgba(37,99,235,0.02)' }
-        ])},
-        itemStyle: { color: '#2563eb' }
+        type: 'line', data: values, smooth: 0.3, symbol: 'circle', symbolSize: 5,
+        showSymbol: values.length <= 60,
+        lineStyle: { color: CHART_SEMANTIC.primary(), width: 2.5, cap: 'round' },
+        areaStyle: { color: gradient(CHART_SEMANTIC.primary(), 0.20, 0.01) },
+        itemStyle: { color: CHART_SEMANTIC.primary(), borderWidth: 2, borderColor: CHART_BG.surface() }
       }]
     }, true)
   } finally { trendLoading.value = false }
@@ -264,13 +266,16 @@ async function fetchTypeRatio() {
       typeRatioChart = echarts.init(typeRatioChartRef.value)
     }
     typeRatioChart?.setOption({
-      tooltip: { trigger: 'item', backgroundColor: '#1e293b', borderColor: '#1e293b', textStyle: { color: '#e2e8f0', fontSize: 12 }, formatter: '{b}: {c} ({d}%)' },
+      tooltip: { trigger: 'item', backgroundColor: cssVar('--bg-tooltip'), borderColor: cssVar('--border-sidebar'), textStyle: { color: CHART_TEXT.onTooltip(), fontSize: 12 }, formatter: '{b}: {c} ({d}%)' },
       series: [{
         type: 'pie', radius: ['42%', '68%'], center: ['50%', '50%'],
-        label: { show: true, formatter: '{b}\n{d}%', fontSize: 12, color: '#374151' },
+        label: { show: true, formatter: '{b}\n{d}%', fontSize: 12, color: CHART_TEXT.muted(), lineHeight: 16 },
+        labelLine: { length: 8, length2: 8, lineStyle: { color: CHART_BORDER.strong(), width: 1 } },
         emphasis: { label: { show: true, fontSize: 13 } },
-        itemStyle: { borderRadius: 4, borderColor: '#fff', borderWidth: 2 },
-        data: data.map((d: any, i: number) => ({ name: d.name, value: d.count, itemStyle: { color: chartColors[i % chartColors.length] } }))
+        itemStyle: { borderRadius: 4, borderColor: CHART_BG.surface(), borderWidth: 1 },
+        // 分类图按占比降序：最大项拿最饱和的主色档，其余归「其他」灰
+        data: [...data].sort((a: any, b: any) => (b.count ?? 0) - (a.count ?? 0))
+          .map((d: any, i: number) => ({ name: d.name, value: d.count, itemStyle: { color: seqGradient(i) } }))
       }]
     }, true)
   } finally { typeRatioLoading.value = false }
@@ -285,16 +290,19 @@ async function fetchLevelRatio() {
       levelRatioChart = echarts.init(levelRatioChartRef.value)
     }
     levelRatioChart?.setOption({
-      tooltip: { trigger: 'item', backgroundColor: '#1e293b', borderColor: '#1e293b', textStyle: { color: '#e2e8f0', fontSize: 12 }, formatter: '{b}: {c} ({d}%)' },
+      tooltip: { trigger: 'item', backgroundColor: cssVar('--bg-tooltip'), borderColor: cssVar('--border-sidebar'), textStyle: { color: CHART_TEXT.onTooltip(), fontSize: 12 }, formatter: '{b}: {c} ({d}%)' },
       series: [{
         type: 'pie', radius: ['42%', '68%'], center: ['50%', '50%'],
-        label: { show: true, formatter: '{b}\n{d}%', fontSize: 12, color: '#374151' },
+        label: { show: true, formatter: '{b}\n{d}%', fontSize: 12, color: CHART_TEXT.muted(), lineHeight: 16 },
+        labelLine: { length: 8, length2: 8, lineStyle: { color: CHART_BORDER.strong(), width: 1 } },
         emphasis: { label: { show: true, fontSize: 13 } },
-        itemStyle: { borderRadius: 4, borderColor: '#fff', borderWidth: 2 },
+        itemStyle: { borderRadius: 4, borderColor: CHART_BG.surface(), borderWidth: 1 },
         data: data.map((d: any, i: number) => ({
           name: d.level_code || '',
           value: d.count,
-          itemStyle: { color: levelColorMap.value[d.level_code] || chartColors[i % chartColors.length] }
+          itemStyle: {
+            color: gradient(levelChartColor(d.level_code, levelColorMap.value[d.level_code]) || seqColor(i), 0.95, 0.72),
+          }
         }))
       }]
     }, true)
@@ -312,12 +320,12 @@ async function fetchCategoryRatio() {
       categoryRatioChart = echarts.init(categoryRatioChartRef.value)
     }
     categoryRatioChart?.setOption({
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: '#1e293b', borderColor: '#1e293b', textStyle: { color: '#e2e8f0', fontSize: 12 } },
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: cssVar('--bg-tooltip'), borderColor: cssVar('--border-sidebar'), textStyle: { color: CHART_TEXT.onTooltip(), fontSize: 12 } },
       grid: { left: 110, right: 16, top: 12, bottom: 20 },
-      xAxis: { type: 'value', splitLine: { lineStyle: { color: '#f3f4f6' } }, axisLabel: { fontSize: 11, color: '#9ca3af' } },
-      yAxis: { type: 'category', data: names, axisLine: { lineStyle: { color: '#e5e7eb' } }, axisLabel: { fontSize: 12, color: '#6b7280', width: 100, overflow: 'truncate' } },
+      xAxis: { type: 'value', splitLine: { lineStyle: { color: cssVar('--border-subtle'), type: 'dashed' } }, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle') } },
+      yAxis: { type: 'category', data: names, axisLine: { show: false }, axisLabel: { fontSize: 12, color: cssVar('--fg-subtle'), width: 100, overflow: 'truncate' } },
       series: [{
-        type: 'bar', data: values.map((v: number) => ({ value: v, itemStyle: { color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#2563eb' }, { offset: 1, color: '#60a5fa' }]), borderRadius: [0, 4, 4, 0] } })),
+        type: 'bar', data: values.map((v: number) => ({ value: v, itemStyle: { color: hgradient(CHART_SEMANTIC.primary(), 0.9, 0.45), borderRadius: [0, 4, 4, 0] } })),
         barWidth: 18,
       }]
     }, true)
@@ -344,14 +352,14 @@ async function fetchBusinessDeptDist() {
     }
     if (names.length === 0) { businessDeptDistChart?.setOption({ series: [] }, true); return }
     businessDeptDistChart?.setOption({
-      tooltip: { trigger: 'axis', backgroundColor: '#1e293b', borderColor: '#1e293b', textStyle: { color: '#e2e8f0', fontSize: 12 } },
-      legend: { data: ['非敏感', '敏感'], bottom: 0, textStyle: { fontSize: 11, color: '#6b7280' } },
+      tooltip: { trigger: 'axis', backgroundColor: cssVar('--bg-tooltip'), borderColor: cssVar('--border-sidebar'), textStyle: { color: CHART_TEXT.onTooltip(), fontSize: 12 } },
+      legend: { data: ['非敏感', '敏感'], bottom: 0, textStyle: { fontSize: 11, color: cssVar('--fg-subtle') } },
       grid: { left: 50, right: 16, top: 12, bottom: 44 },
-      xAxis: { type: 'category', data: names, axisLabel: { fontSize: 11, color: '#9ca3af', rotate: names.length > 4 ? 25 : 0, interval: 0, overflow: 'truncate', width: 64 }, axisLine: { lineStyle: { color: '#e5e7eb' } } },
-      yAxis: { type: 'value', splitLine: { lineStyle: { color: '#f3f4f6' } }, axisLabel: { fontSize: 11, color: '#9ca3af' } },
+      xAxis: { type: 'category', data: names, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle'), rotate: names.length > 4 ? 25 : 0, interval: 0, overflow: 'truncate', width: 64 }, axisLine: { show: false } },
+      yAxis: { type: 'value', splitLine: { lineStyle: { color: cssVar('--border-subtle'), type: 'dashed' } }, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle') } },
       series: [
-        { name: '非敏感', type: 'bar', stack: 'total', barWidth: 28, data: nonSensitiveVals, itemStyle: { color: '#93c5fd', borderRadius: [0, 0, 0, 0] } },
-        { name: '敏感', type: 'bar', stack: 'total', barWidth: 28, data: sensitiveVals, itemStyle: { color: '#f87171', borderRadius: [4, 4, 0, 0] } },
+        { name: '非敏感', type: 'bar', stack: 'total', barWidth: 28, data: nonSensitiveVals, itemStyle: { color: gradient(CHART_SEMANTIC.primary(), 0.92, 0.55), borderRadius: [0, 0, 0, 0] } },
+        { name: '敏感', type: 'bar', stack: 'total', barWidth: 28, data: sensitiveVals, itemStyle: { color: gradient(CHART_SEMANTIC.sensitive(), 0.92, 0.55), borderRadius: [4, 4, 0, 0] } },
       ]
     }, true)
   } finally { businessDeptLoading.value = false }
@@ -370,14 +378,14 @@ async function fetchAppSystemDist() {
     }
     if (names.length === 0) { appSystemDistChart?.setOption({ series: [] }, true); return }
     appSystemDistChart?.setOption({
-      tooltip: { trigger: 'axis', backgroundColor: '#1e293b', borderColor: '#1e293b', textStyle: { color: '#e2e8f0', fontSize: 12 } },
-      legend: { data: ['非敏感', '敏感'], bottom: 0, textStyle: { fontSize: 11, color: '#6b7280' } },
+      tooltip: { trigger: 'axis', backgroundColor: cssVar('--bg-tooltip'), borderColor: cssVar('--border-sidebar'), textStyle: { color: CHART_TEXT.onTooltip(), fontSize: 12 } },
+      legend: { data: ['非敏感', '敏感'], bottom: 0, textStyle: { fontSize: 11, color: cssVar('--fg-subtle') } },
       grid: { left: 50, right: 16, top: 12, bottom: 44 },
-      xAxis: { type: 'category', data: names, axisLabel: { fontSize: 11, color: '#9ca3af', rotate: names.length > 4 ? 25 : 0, interval: 0, overflow: 'truncate', width: 64 }, axisLine: { lineStyle: { color: '#e5e7eb' } } },
-      yAxis: { type: 'value', splitLine: { lineStyle: { color: '#f3f4f6' } }, axisLabel: { fontSize: 11, color: '#9ca3af' } },
+      xAxis: { type: 'category', data: names, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle'), rotate: names.length > 4 ? 25 : 0, interval: 0, overflow: 'truncate', width: 64 }, axisLine: { show: false } },
+      yAxis: { type: 'value', splitLine: { lineStyle: { color: cssVar('--border-subtle'), type: 'dashed' } }, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle') } },
       series: [
-        { name: '非敏感', type: 'bar', stack: 'total', barWidth: 28, data: nonSensitiveVals, itemStyle: { color: '#93c5fd', borderRadius: [0, 0, 0, 0] } },
-        { name: '敏感', type: 'bar', stack: 'total', barWidth: 28, data: sensitiveVals, itemStyle: { color: '#f87171', borderRadius: [4, 4, 0, 0] } },
+        { name: '非敏感', type: 'bar', stack: 'total', barWidth: 28, data: nonSensitiveVals, itemStyle: { color: gradient(CHART_SEMANTIC.primary(), 0.92, 0.55), borderRadius: [0, 0, 0, 0] } },
+        { name: '敏感', type: 'bar', stack: 'total', barWidth: 28, data: sensitiveVals, itemStyle: { color: gradient(CHART_SEMANTIC.sensitive(), 0.92, 0.55), borderRadius: [4, 4, 0, 0] } },
       ]
     }, true)
   } finally { appSystemLoading.value = false }
@@ -431,6 +439,13 @@ async function loadRefreshInterval() {
   } catch {}
 }
 
+
+/* ── 主题切换 → 重绘图表（ECharts 的颜色在 setOption 时固化，需重新绘制）── */
+let stopThemeWatch: (() => void) | null = null
+onMounted(() => {
+  stopThemeWatch = onThemeChange(() => { loadAll() })
+})
+
 onMounted(async () => {
   await loadLevelColors()
   await loadAll()
@@ -438,6 +453,7 @@ onMounted(async () => {
   window.addEventListener('resize', handleResize)
 })
 onBeforeUnmount(() => {
+  stopThemeWatch?.()
   window.removeEventListener('resize', handleResize)
   ;[trendChart, typeRatioChart, levelRatioChart, categoryRatioChart, businessDeptDistChart, appSystemDistChart].forEach(c => c?.dispose())
   if (refreshTimer) clearInterval(refreshTimer)
@@ -454,20 +470,20 @@ onBeforeUnmount(() => {
 }
 .stat-card {
   display: flex; align-items: flex-start; gap: 12px;
-  padding: 14px 12px; background: #fff;
-  border: 1px solid #e5e6eb; border-radius: 8px;
+  padding: 14px 12px; background: var(--bg-surface);
+  border: 1px solid var(--border-default); border-radius: 8px;
 }
 .stat-card-icon {
   display: flex; align-items: center; justify-content: center;
   width: 36px; height: 36px; border-radius: 8px; flex-shrink: 0;
 }
 .stat-card-body { flex: 1; min-width: 0; }
-.stat-label { font-size: 12px; font-weight: 500; color: #86909c; margin-bottom: 4px; white-space: nowrap; }
+.stat-label { font-size: 12px; font-weight: 500; color: var(--fg-subtle); margin-bottom: 4px; white-space: nowrap; }
 .stat-value { font-size: 20px; font-weight: 700; line-height: 1.25; margin-bottom: 4px; }
-.stat-subs { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #9ca3af; line-height: 1; }
-.stat-sub.structured { color: #2563eb; }
-.stat-sub.unstructured { color: #8b5cf6; }
-.stat-sub-divider { color: #e5e7eb; }
+.stat-subs { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--fg-subtle); line-height: 1; }
+.stat-sub.structured { color: var(--accent-text); }
+.stat-sub.unstructured { color: CHART_SEMANTIC.violet(); }
+.stat-sub-divider { color: CHART_BORDER.default(); }
 
 @media (max-width: 1400px) { .stat-cards { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 900px) { .stat-cards { grid-template-columns: repeat(2, 1fr); } }
@@ -478,32 +494,32 @@ onBeforeUnmount(() => {
   gap: 16px; margin-bottom: 16px;
 }
 .chart-card {
-  background: #fff; border: 1px solid #e5e6eb; border-radius: 8px; overflow: hidden;
+  background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; overflow: hidden;
 }
 .chart-header {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 12px 16px; border-bottom: 1px solid #f2f3f5;
+  padding: 12px 16px; border-bottom: 1px solid var(--border-subtle);
   flex-wrap: wrap; gap: 8px;
 }
 .chart-header-right {
   display: flex; align-items: center; gap: 8px;
 }
-.chart-title { font-size: 14px; font-weight: 600; color: #1d2129; white-space: nowrap; }
+.chart-title { font-size: 14px; font-weight: 600; color: var(--fg-default); white-space: nowrap; }
 .chart-body { height: 280px; padding: 8px; }
 @media (max-width: 1200px) { .charts-row { grid-template-columns: 1fr; } }
 
 /* 图表Tab切换 */
 .chart-tab-group {
   display: inline-flex; align-items: center;
-  background: #f2f3f5; border-radius: 4px; padding: 2px;
+  background: var(--bg-surface-sunken); border-radius: 4px; padding: 2px;
 }
 .chart-tab {
   font-size: 12px; padding: 3px 10px; border-radius: 3px;
-  cursor: pointer; color: #86909c; white-space: nowrap;
-  transition: all 0.2s;
+  cursor: pointer; color: var(--fg-subtle); white-space: nowrap;
+  transition: color, background-color, border-color, box-shadow, transform, opacity 0.2s;
 }
 .chart-tab.active {
-  background: #fff; color: #1d2129; font-weight: 500;
+  background: var(--bg-surface); color: var(--fg-default); font-weight: 500;
   box-shadow: 0 1px 2px rgba(0,0,0,0.08);
 }
 </style>

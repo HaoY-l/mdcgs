@@ -290,7 +290,7 @@ function goBack() {
 .files-block { margin-top: 16px; }
 .files-head { display: flex; align-items: center; justify-content: space-between; }
 .files-head h4 { margin: 0 0 8px; }
-.files-summary { font-weight: normal; font-size: 12px; color: #909399; }
-.progress-text { margin: 8px 0 0; font-size: 13px; color: #606266; }
-.footer-bar { position: sticky; bottom: 0; background: #fff; padding: 12px 0; text-align: right; border-top: 1px solid #ebeef5; margin-top: 8px; }
+.files-summary { font-weight: normal; font-size: 12px; color: var(--info-text); }
+.progress-text { margin: 8px 0 0; font-size: 13px; color: var(--fg-muted); }
+.footer-bar { position: sticky; bottom: 0; background: var(--bg-surface); padding: 12px 0; text-align: right; border-top: 1px solid var(--border-default); margin-top: 8px; }
 </style>

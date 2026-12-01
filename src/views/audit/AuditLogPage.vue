@@ -169,11 +169,11 @@
     <!-- 导出对话框 -->
     <el-dialog v-model="exportVisible" title="导出日志" width="420px">
       <div style="text-align: center; padding: 20px 0;">
-        <el-icon :size="48" color="#67C23A"><SuccessFilled /></el-icon>
-        <p style="margin-top: 16px; color: #606266;">
+        <el-icon :size="48" color=CHART_TEXT.success()><SuccessFilled /></el-icon>
+        <p style="margin-top: 16px; color: var(--fg-muted);">
           正在导出 {{ exportCount }} 条记录
         </p>
-        <p style="margin-top: 8px; font-size: 13px; color: #909399;">
+        <p style="margin-top: 8px; font-size: 13px; color: var(--info-text);">
           CSV 文件将自动下载
         </p>
       </div>
@@ -203,7 +203,7 @@
         <el-descriptions-item label="时间">{{ formatTime(currentLog.created_at) }}</el-descriptions-item>
         <el-descriptions-item label="操作详情" :span="2">{{ currentLog.detail }}</el-descriptions-item>
         <el-descriptions-item label="错误信息" :span="2" v-if="currentLog.error_message">
-          <span style="color: #F56C6C;">{{ currentLog.error_message }}</span>
+          <span style="color: var(--danger-text);">{{ currentLog.error_message }}</span>
         </el-descriptions-item>
       </el-descriptions>
       <template #footer>
@@ -230,7 +230,7 @@
         <el-divider />
         <el-form-item label="预删除演练">
           <el-button size="small" @click="handleDryRunCleanup">预览待删除日志</el-button>
-          <span v-if="cleanupPreview" style="margin-left: 12px; color: #909399;">
+          <span v-if="cleanupPreview" style="margin-left: 12px; color: var(--info-text);">
             将删除 {{ cleanupPreview.will_delete }} 条日志
           </span>
         </el-form-item>
@@ -457,7 +457,7 @@
         stripe
         class="rule-table"
         empty-text="暂无规则，点击上方「新建规则」添加"
-        :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 600 }"
+        :header-cell-style="{ background: 'var(--bg-canvas)', color: 'var(--fg-muted)', fontWeight: 600 }"
       >
         <el-table-column prop="name" label="规则名称" min-width="150" show-overflow-tooltip>
           <template #default="{ row }">
@@ -579,7 +579,7 @@
         stripe
         class="alert-table"
         empty-text="暂无告警"
-        :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 600 }"
+        :header-cell-style="{ background: 'var(--bg-canvas)', color: 'var(--fg-muted)', fontWeight: 600 }"
       >
         <el-table-column label="时间" width="160" align="center">
           <template #default="{ row }">
@@ -713,6 +713,7 @@ import type {
   RetentionSettings,
 } from '@/api/audit'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT, onThemeChange, tooltipConfig, gradient, hgradient, seqGradient } from '@/utils/chart-palette'
 
 const loading = ref(false)
 const route = useRoute()
@@ -764,22 +765,22 @@ const iconWarning = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
 const statCards = computed(() => [
   {
     key: 'total', label: '总日志量', value: stats.total_logs,
-    icon: iconList, color: '#2563eb', bg: '#eff6ff',
+    icon: iconList, color: CHART_TEXT.accent(), bg: 'var(--accent-subtle)',
     sub: `保留 ${retentionSettings.log_retention_days || 30} 天`,
   },
   {
     key: 'today', label: '今日日志', value: stats.today_logs,
-    icon: iconCalendar, color: '#0ea5e9', bg: '#f0f9ff',
+    icon: iconCalendar, color: CHART_TEXT.accent(), bg: 'var(--bg-canvas)',
     sub: '今日新增记录',
   },
   {
     key: 'success', label: '成功操作', value: successCount.value,
-    icon: iconCheck, color: '#10b981', bg: '#ecfdf5',
+    icon: iconCheck, color: CHART_TEXT.success(), bg: 'var(--success-subtle)',
     sub: `成功率 ${successRate.value}%`,
   },
   {
     key: 'fail', label: '失败操作', value: failCount.value,
-    icon: iconWarning, color: '#ef4444', bg: '#fef2f2',
+    icon: iconWarning, color: CHART_TEXT.danger(), bg: 'var(--danger-subtle)',
     sub: `占比 ${failRate.value}%`,
   },
 ])
@@ -929,6 +930,13 @@ function clearLogLocate() {
   locateLogId.value = null
   fetchLogs()
 }
+
+
+/* ── 主题切换 → 重绘图表（ECharts 的颜色在 setOption 时固化，需重新绘制）── */
+let stopThemeWatch: (() => void) | null = null
+onMounted(() => {
+  stopThemeWatch = onThemeChange(() => { fetchStats(); fetchTrend() })
+})
 
 onMounted(() => {
   fetchLogs()
@@ -1111,7 +1119,7 @@ function renderModuleChart(data: { name: string; value: number }[]) {
   }
   // 无右侧图例：文字直接标在扇区外，格式"名称 占比"
   const option: echarts.EChartsOption = {
-    tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+    tooltip: { ...tooltipConfig('item'), formatter: '{b}: {c} ({d}%)' },
     legend: { show: false },
     series: [{
       type: 'pie',
@@ -1119,24 +1127,28 @@ function renderModuleChart(data: { name: string; value: number }[]) {
       center: ['50%', '50%'],
       minAngle: 3,
       avoidLabelOverlap: true,
-      itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 },
+      itemStyle: { borderRadius: 6, borderColor: CHART_BG.surface(), borderWidth: 1 },
       label: {
         show: true,
         formatter: '{b} {d}%',
         fontSize: 11,
         lineHeight: 16,
-        color: '#606266',
+        color: CHART_TEXT.muted(),
       },
       labelLine: {
         show: true,
         length: 10,
         length2: 12,
-        smooth: true,
+        smooth: 0.3,
       },
       emphasis: {
         label: { show: true, fontSize: 12, fontWeight: 'bold' },
       },
-      data: data.length > 0 ? data : [{ name: '暂无数据', value: 1 }],
+      // 分类图按占比降序：最大项拿最饱和的主色档，其余归「其他」灰
+      data: data.length > 0
+        ? [...data].sort((a: any, b: any) => (b.value ?? 0) - (a.value ?? 0))
+          .map((d: any, i: number) => ({ ...d, itemStyle: { color: seqGradient(i) } }))
+        : [{ name: '暂无数据', value: 1 }],
     }],
   }
   moduleChartInstance.setOption(option, true)
@@ -1151,18 +1163,18 @@ function renderIpChart(data: { name: string; value: number }[]) {
   const names = data.map((d) => d.name)
   const values = data.map((d) => d.value)
   const option: echarts.EChartsOption = {
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    tooltip: { ...tooltipConfig('axis'), axisPointer: { type: 'shadow' } },
     grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-    xAxis: { type: 'value', name: '操作次数' },
-    yAxis: { type: 'category', data: names.length > 0 ? names : ['暂无数据'], axisLabel: { rotate: 0 } },
+    xAxis: { type: 'value', name: '操作次数', axisLine: { show: false }, axisTick: { show: false },
+      splitLine: { lineStyle: { color: CHART_BORDER.subtle(), type: 'dashed' } },
+      axisLabel: { fontSize: 11, color: CHART_TEXT.subtle() } },
+    yAxis: { type: 'category', data: names.length > 0 ? names : ['暂无数据'], axisLabel: { rotate: 0, fontSize: 11, color: CHART_TEXT.subtle() },
+      axisLine: { show: false }, axisTick: { show: false } },
     series: [{
       type: 'bar',
       data: values.length > 0 ? values : [0],
       itemStyle: {
-        color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-          { offset: 0, color: '#409EFF' },
-          { offset: 1, color: '#79bbff' },
-        ]),
+        color: hgradient(CHART_SEMANTIC.primary(), 0.9, 0.45),
         borderRadius: [0, 4, 4, 0],
       },
       barMaxWidth: 30,
@@ -1180,22 +1192,22 @@ function renderTrendChart(data: { date: string; count: number }[]) {
   const dates = data.map((d) => d.date)
   const counts = data.map((d) => d.count)
   const option: echarts.EChartsOption = {
-    tooltip: { trigger: 'axis' },
+    tooltip: tooltipConfig('axis'),
     grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-    xAxis: { type: 'category', data: dates, axisLabel: { rotate: 0 } },
-    yAxis: { type: 'value', name: '操作次数' },
+    xAxis: { type: 'category', data: dates, axisLabel: { rotate: 0, fontSize: 11, color: CHART_TEXT.subtle() },
+      axisLine: { show: false }, axisTick: { show: false } },
+    yAxis: { type: 'value', name: '操作次数', axisLine: { show: false }, axisTick: { show: false },
+      splitLine: { lineStyle: { color: CHART_BORDER.subtle(), type: 'dashed' } },
+      axisLabel: { fontSize: 11, color: CHART_TEXT.subtle() } },
     series: [{
       type: 'line',
       data: counts,
-      smooth: true,
+      smooth: 0.3,
       areaStyle: {
-        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-          { offset: 0, color: 'rgba(64, 158, 255, 0.3)' },
-          { offset: 1, color: 'rgba(64, 158, 255, 0.05)' },
-        ]),
+        color: gradient(CHART_SEMANTIC.primary(), 0.18, 0.01),
       },
-      lineStyle: { color: '#409EFF', width: 2 },
-      itemStyle: { color: '#409EFF' },
+      lineStyle: { color: CHART_SEMANTIC.primary(), width: 2 },
+      itemStyle: { color: gradient(CHART_SEMANTIC.primary(), 0.92, 0.55) },
     }],
   }
   trendChartInstance.setOption(option)
@@ -1219,6 +1231,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  stopThemeWatch?.()
   window.removeEventListener('resize', handleWindowResize)
   if (resizeTimer) window.clearTimeout(resizeTimer)
   moduleChartInstance?.dispose()
@@ -1709,7 +1722,7 @@ async function handleAckAlert(alert: AuditAlert) {
 
 .filter-item label {
   font-size: 12px;
-  color: #606266;
+  color: var(--fg-muted);
   white-space: nowrap;
   line-height: 1;
 }
@@ -1747,7 +1760,7 @@ async function handleAckAlert(alert: AuditAlert) {
 .rule-toolbar-count {
   margin-left: auto;
   font-size: 12px;
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
 }
 
 .rule-help {
@@ -1764,26 +1777,26 @@ async function handleAckAlert(alert: AuditAlert) {
 
 .rule-help-item b {
   margin-right: 6px;
-  color: var(--color-text-primary);
+  color: var(--fg-default);
 }
 
 .rule-help-example {
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px dashed var(--el-color-info-light-5, #dcdfe6);
+  border-top: 1px dashed var(--el-color-info-light-5, var(--border-default));
   font-size: 13px;
-  color: var(--color-text-secondary);
+  color: var(--fg-muted);
 }
 
 .rule-form-card {
   margin-bottom: 16px;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-card);
 }
 
 .rule-form-card :deep(.el-card__header) {
   padding: 10px 16px;
-  background: var(--color-surface-muted);
+  background: var(--bg-surface-sunken);
 }
 
 .rule-form-title {
@@ -1802,7 +1815,7 @@ async function handleAckAlert(alert: AuditAlert) {
 }
 
 .tip-icon {
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
   cursor: help;
   font-size: 14px;
 }
@@ -1821,11 +1834,11 @@ async function handleAckAlert(alert: AuditAlert) {
 .rule-list-title {
   font-size: 14px;
   font-weight: 600;
-  color: var(--color-text-primary);
+  color: var(--fg-default);
 }
 
 .rule-table {
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-card);
 }
 
@@ -1834,7 +1847,7 @@ async function handleAckAlert(alert: AuditAlert) {
 }
 
 .rule-any {
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
 }
 
 .inline-warn {
@@ -1851,12 +1864,12 @@ async function handleAckAlert(alert: AuditAlert) {
   margin-top: 8px;
   font-size: 12px;
   line-height: 1.8;
-  color: var(--color-text-secondary);
+  color: var(--fg-muted);
 }
 
 .rule-preview-samples-title {
   font-weight: 600;
-  color: var(--color-text-primary);
+  color: var(--fg-default);
 }
 
 .rule-preview-sample {
@@ -1889,11 +1902,11 @@ async function handleAckAlert(alert: AuditAlert) {
 .alert-stat {
   padding: 12px 16px;
   text-align: center;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-card);
   cursor: pointer;
-  transition: all 0.2s;
-  background: var(--color-surface-white);
+  transition: color, background-color, border-color, box-shadow, transform, opacity 0.2s;
+  background: var(--bg-surface);
 }
 
 .alert-stat:hover {
@@ -1910,7 +1923,7 @@ async function handleAckAlert(alert: AuditAlert) {
   font-size: 22px;
   font-weight: 700;
   line-height: 1.2;
-  color: var(--color-text-primary);
+  color: var(--fg-default);
 }
 
 .alert-stat-value.warn {
@@ -1928,7 +1941,7 @@ async function handleAckAlert(alert: AuditAlert) {
 .alert-stat-label {
   margin-top: 2px;
   font-size: 12px;
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
 }
 
 .alert-toolbar {
@@ -1952,7 +1965,7 @@ async function handleAckAlert(alert: AuditAlert) {
 }
 
 .alert-table {
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-card);
 }
 
@@ -1964,7 +1977,7 @@ async function handleAckAlert(alert: AuditAlert) {
   margin-top: 12px;
   font-size: 12px;
   line-height: 1.6;
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
 }
 
 .alert-locate-bar {
@@ -2013,15 +2026,15 @@ async function handleAckAlert(alert: AuditAlert) {
   align-items: flex-start;
   gap: 14px;
   padding: 16px;
-  background: var(--color-surface-white);
-  border: 1px solid var(--color-border-default);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-card);
-  transition: all var(--transition-base);
+  transition: color, background-color, border-color, box-shadow, transform, opacity var(--transition-base);
 }
 
 .stat-card:hover {
   box-shadow: var(--shadow-elevated);
-  border-color: var(--color-border-hover);
+  border-color: var(--border-strong);
 }
 
 .stat-card-icon {
@@ -2047,7 +2060,7 @@ async function handleAckAlert(alert: AuditAlert) {
 .stat-label {
   font-size: 13px;
   font-weight: 500;
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
   margin-bottom: 4px;
 }
 
@@ -2061,7 +2074,7 @@ async function handleAckAlert(alert: AuditAlert) {
 .stat-sub {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -104,7 +104,7 @@
         <el-button text type="primary" @click="handleDownloadTemplate">
           <el-icon><Download /></el-icon> 下载导入模板文件
         </el-button>
-        <div style="font-size: 12px; color: #909399; margin-top: 4px">
+        <div style="font-size: 12px; color: var(--info-text); margin-top: 4px">
           下载 Excel 模板，按格式填写后上传
         </div>
       </div>
@@ -123,7 +123,7 @@
           将 Excel 文件拖到此处，或 <em>点击选择</em>
         </div>
         <template #tip>
-          <div style="font-size: 12px; color: #909399; padding: 0 4px">
+          <div style="font-size: 12px; color: var(--info-text); padding: 0 4px">
             仅支持 .xlsx / .xls 格式
           </div>
         </template>
@@ -147,7 +147,7 @@
             <template #title>校验未通过，请修正后重试</template>
           </el-alert>
           <div style="margin-top: 8px; max-height: 200px; overflow-y: auto">
-            <div v-for="(err, i) in importResult.errors" :key="i" style="font-size: 13px; color: #f56c6c; padding: 2px 0">
+            <div v-for="(err, i) in importResult.errors" :key="i" style="font-size: 13px; color: var(--danger-text); padding: 2px 0">
               [{{ err.category }}] {{ err.message }}
             </div>
           </div>

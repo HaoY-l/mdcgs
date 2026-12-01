@@ -224,11 +224,11 @@
       </div>
 
       <div v-else-if="previewData?.status === 'generating'" class="preview-loading generating">
-        <el-icon :size="48" color="#faad14"><WarningFilled /></el-icon>
-        <p style="font-size: 15px; color: #1a1a2e; margin-top: 16px; font-weight: 600;">
+        <el-icon :size="48" color=CHART_TEXT.warning()><WarningFilled /></el-icon>
+        <p style="font-size: 15px; color: var(--fg-default); margin-top: 16px; font-weight: 600;">
           报告正在生成中
         </p>
-        <p style="color: #909399; margin-top: 8px;">
+        <p style="color: var(--info-text); margin-top: 8px;">
           报告编号：{{ previewData.report_no }}，请稍后再预览
         </p>
         <el-button type="primary" style="margin-top: 20px" @click="checkPreviewStatus">
@@ -237,11 +237,11 @@
       </div>
 
       <div v-else-if="previewData?.status === 'failed'" class="preview-loading">
-        <el-icon :size="48" color="#ff4d4f"><CircleCloseFilled /></el-icon>
-        <p style="font-size: 15px; color: #1a1a2e; margin-top: 16px; font-weight: 600;">
+        <el-icon :size="48" color=CHART_TEXT.danger()><CircleCloseFilled /></el-icon>
+        <p style="font-size: 15px; color: var(--fg-default); margin-top: 16px; font-weight: 600;">
           报告生成失败
         </p>
-        <p style="color: #909399; margin-top: 8px;">{{ previewData.error_message }}</p>
+        <p style="color: var(--info-text); margin-top: 8px;">{{ previewData.error_message }}</p>
       </div>
 
       <iframe
@@ -298,6 +298,7 @@ import {
   type ReportStats,
   type ReportType,
 } from '@/api/reports'
+import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT } from '@/utils/chart-palette'
 
 // ===== 报告类型选项 =====
 const reportTypeOptions = ref<any[]>([])
@@ -591,7 +592,7 @@ function formatTime(iso?: string) {
   flex: 1;
   min-width: 160px;
   box-shadow: 0 1px 8px rgba(0, 0, 0, 0.06);
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle);
 }
 
 .stat-icon {
@@ -605,23 +606,23 @@ function formatTime(iso?: string) {
   flex-shrink: 0;
 }
 
-.stat-icon.total { background: linear-gradient(135deg, #1890ff, #4fc3f7); }
-.stat-icon.completed { background: linear-gradient(135deg, #52c41a, #73d13d); }
-.stat-icon.generating { background: linear-gradient(135deg, #faad14, #ffc53d); }
-.stat-icon.failed { background: linear-gradient(135deg, #ff4d4f, #ff7875); }
+.stat-icon.total { background: linear-gradient(135deg, var(--accent-solid), var(--accent-bright)); }
+.stat-icon.completed { background: linear-gradient(135deg, var(--success-solid), var(--color-success-300)); }
+.stat-icon.generating { background: linear-gradient(135deg, var(--warning-solid), var(--color-warning-300)); }
+.stat-icon.failed { background: linear-gradient(135deg, var(--danger-solid), var(--color-danger-300)); }
 
 .stat-info { flex: 1; }
 
 .stat-value {
   font-size: 26px;
   font-weight: 700;
-  color: #1a1a2e;
+  color: var(--fg-default);
   line-height: 1;
 }
 
 .stat-label {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--fg-subtle);
   margin-top: 4px;
 }
 
@@ -650,12 +651,12 @@ function formatTime(iso?: string) {
 
 /* 报告编号 */
 .report-no-cell { display: flex; align-items: center; gap: 6px; }
-.report-no { font-weight: 600; color: #1a1a2e; font-family: 'Courier New', monospace; }
+.report-no { font-weight: 600; color: var(--fg-default); font-family: 'Courier New', monospace; }
 
 /* 报告类型标签 */
 .report-type-tag {
   font-size: 12px;
-  color: #4fc3f7;
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -664,8 +665,8 @@ function formatTime(iso?: string) {
   font-size: 11px;
   font-weight: 600;
   padding: 2px 8px;
-  background: #e6f0fa;
-  color: #1890ff;
+  background: var(--bg-surface-sunken);
+  color: var(--accent-text);
   border-radius: 4px;
 }
 
@@ -683,7 +684,7 @@ function formatTime(iso?: string) {
   align-items: center;
   justify-content: center;
   padding: 80px 40px;
-  color: #909399;
+  color: var(--info-text);
   text-align: center;
 }
 
@@ -691,12 +692,12 @@ function formatTime(iso?: string) {
   width: 100%;
   height: 70vh;
   min-height: 500px;
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--border-default);
   border-radius: 8px;
   background: white;
 }
 
-.text-muted { font-size: 12px; color: #8c8c8c; }
+.text-muted { font-size: 12px; color: var(--fg-subtle); }
 
 /* 页签 */
 .report-tabs :deep(.el-tabs__header) { margin-bottom: 16px; }

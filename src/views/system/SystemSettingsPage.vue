@@ -42,6 +42,23 @@
                 <el-option label="5分钟" :value="300" />
               </el-select>
             </el-form-item>
+            <el-divider content-position="left">界面主题</el-divider>
+            <el-form-item label="主题模式">
+              <el-radio-group v-model="themeSelection" @change="handleThemeChange">
+                <el-radio-button value="light">亮色</el-radio-button>
+                <el-radio-button value="dark">暗色</el-radio-button>
+                <el-radio-button value="system">跟随系统</el-radio-button>
+              </el-radio-group>
+              <div class="form-hint">
+                切换即时生效，无需保存；选择「跟随系统」时浏览器处于深色模式会自动切换。
+                设置保存在本机浏览器，不影响其他用户。顶栏右侧的月亮 / 太阳图标可快速切换。
+              </div>
+            </el-form-item>
+            <el-form-item label="当前生效">
+              <el-tag :type="resolvedTheme === 'dark' ? 'info' : 'primary'" effect="plain">
+                {{ resolvedTheme === 'dark' ? '暗色' : '亮色' }}
+              </el-tag>
+            </el-form-item>
             <el-form-item><el-button type="primary" @click="saveBasicSettings">保存设置</el-button></el-form-item>
           </el-form>
         </el-tab-pane>
@@ -200,7 +217,7 @@
               <el-input-number v-model="engineForm.ai_batch_size" :min="1" :max="200" />
               <span class="form-item-tip">每个Prompt中包含的字段数</span>
               <el-tooltip content="设置的数量越大，建议同步增加AI模型配置中的超时时间，避免请求超时" placement="top">
-                <el-icon style="margin-left: 8px; color: #909399; cursor: help;"><QuestionFilled /></el-icon>
+                <el-icon style="margin-left: 8px; color: var(--info-text); cursor: help;"><QuestionFilled /></el-icon>
               </el-tooltip>
             </el-form-item>
             <el-form-item label="规则引擎进度权重">
@@ -388,7 +405,7 @@
                       <div style="display: flex; align-items: center; gap: 8px">
                         <el-input-number v-model="configForm.timeout_seconds" :min="10" :max="600" />
                         <el-tooltip content="AI请求超时时间（秒）。批处理数量越大或模型越慢，建议将此值调大，通常50个字段批处理建议≥300秒" placement="top">
-                          <el-icon style="color: #909399; cursor: help;"><QuestionFilled /></el-icon>
+                          <el-icon style="color: var(--info-text); cursor: help;"><QuestionFilled /></el-icon>
                         </el-tooltip>
                       </div>
                     </el-form-item>
@@ -449,7 +466,7 @@
                   </div>
                 </div>
               </template>
-              <div style="color: #909399; font-size: 12px; padding: 0 0 12px 0; border-bottom: 1px solid var(--el-border-color-light); margin-bottom: 12px">
+              <div style="color: var(--info-text); font-size: 12px; padding: 0 0 12px 0; border-bottom: 1px solid var(--el-border-color-light); margin-bottom: 12px">
                 支持上传 TXT、PDF、Word（.doc/.docx）格式文件。上传后系统自动提取文本、分块并提取关键词，AI分类时将根据字段特征检索匹配的知识块作为参考依据。
               </div>
               <el-table :data="knowledgeList" stripe empty-text="暂无知识库文档" v-loading="knowledgeLoading" style="margin-bottom: 12px" @row-click="handleKnowledgeRowClick">
@@ -461,13 +478,13 @@
                     <el-tag v-if="(row.hit_count || 0) > 0" size="small" type="warning" effect="plain" style="cursor: pointer;" @click.stop="handleKnowledgeRowClick(row)">
                       {{ row.hit_count || 0 }}
                     </el-tag>
-                    <span v-else style="color: #c0c4cc; font-size: 12px;">0</span>
+                    <span v-else style="color: var(--fg-disabled); font-size: 12px;">0</span>
                   </template>
                 </el-table-column>
                 <el-table-column label="最近命中" width="150">
                   <template #default="{ row }">
-                    <span v-if="row.last_hit_at" style="font-size: 12px; color: #909399;">{{ formatTime(row.last_hit_at) }}</span>
-                    <span v-else style="color: #c0c4cc; font-size: 12px;">-</span>
+                    <span v-if="row.last_hit_at" style="font-size: 12px; color: var(--info-text);">{{ formatTime(row.last_hit_at) }}</span>
+                    <span v-else style="color: var(--fg-disabled); font-size: 12px;">-</span>
                   </template>
                 </el-table-column>
                 <el-table-column prop="created_at" label="上传时间" width="150" />
@@ -642,10 +659,10 @@
               </div>
               <div v-if="instructionsData.notes" style="margin-bottom: 8px">
                 <strong>注意事项：</strong>
-                <pre style="white-space: pre-wrap; font-size: 12px; background: #f5f7fa; padding: 8px; border-radius: 4px; margin-top: 4px">{{ instructionsData.notes }}</pre>
+                <pre style="white-space: pre-wrap; font-size: 12px; background: var(--bg-canvas); padding: 8px; border-radius: 4px; margin-top: 4px">{{ instructionsData.notes }}</pre>
               </div>
               <el-divider />
-              <div style="font-size: 12px; color: #e6a23c">
+              <div style="font-size: 12px; color: var(--warning-text)">
                 ⚠️ 上传后保持原文件名不变，不要重命名，否则检测会失败。
               </div>
             </div>
@@ -697,7 +714,7 @@
               stripe
               v-loading="notifyLoading"
               empty-text="暂无告警对象，点击右上角新增"
-              :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 600 }"
+              :header-cell-style="{ background: 'var(--bg-canvas)', color: 'var(--fg-muted)', fontWeight: 600 }"
             >
               <el-table-column prop="name" label="名称" min-width="130" show-overflow-tooltip />
               <el-table-column label="类型" width="100" align="center">
@@ -901,7 +918,7 @@
             >
               <template #default>
                 <div>机器码: {{ licenseInfo.machine_code }}</div>
-                <div style="color: #909399; font-size: 12px; margin-top: 4px;">请输入授权码进行激活</div>
+                <div style="color: var(--info-text); font-size: 12px; margin-top: 4px;">请输入授权码进行激活</div>
               </template>
             </el-alert>
 
@@ -935,7 +952,7 @@
 
   <!-- API Key 显示弹窗 -->
   <el-dialog v-model="showKeyDialog" title="密钥已创建" width="520px" :close-on-click-modal="false">
-    <div style="color: #e6a23c; font-size: 13px; margin-bottom: 12px">请立即复制并保存，关闭后将无法再次查看完整密钥</div>
+    <div style="color: var(--warning-text); font-size: 13px; margin-bottom: 12px">请立即复制并保存，关闭后将无法再次查看完整密钥</div>
     <el-input
       ref="keyInputRef"
       :model-value="shownKey"
@@ -975,7 +992,15 @@
 </template>
 
 <script setup lang="ts">
+const themeSelection = ref<ThemeMode>(themeMode.value)
+const handleThemeChange = (val: string | number | boolean | undefined) => {
+  if (val === 'light' || val === 'dark' || val === 'system') {
+    setTheme(val as ThemeMode)
+  }
+}
+
 import { ref, reactive, onMounted, watch } from 'vue'
+import { themeMode, resolvedTheme, setTheme, type ThemeMode } from '@/composables/useTheme'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { QuestionFilled } from '@element-plus/icons-vue'
@@ -1003,6 +1028,8 @@ import {
 
 // ===== 页签状态写入地址栏（?tab=xxx）=====
 // 刷新 / 前进后退都能停留在当前页签；地址可收藏分享到具体页签。
+// 注意：新增页签时必须同步这里。tabFromQuery() 只接受白名单内的页签名，
+// 未登记的页签名会被回落成 'basic'，表现为「点了又弹回基本设置」。
 const TAB_NAMES = [
   'basic', 'security', 'ldap', 'api', 'apps', 'engine', 'ai', 'plugins', 'notify', 'license',
 ] as const
@@ -2165,13 +2192,13 @@ watch(() => route.query.tab, () => {
   height: 48px;
   object-fit: contain;
   border-radius: 8px;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--border-default);
   padding: 4px;
-  background: var(--color-surface-subtle);
+  background: var(--bg-canvas);
 }
 .logo-preview-tip {
   font-size: 12px;
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
 }
 
 .ai-global-item {
@@ -2195,7 +2222,7 @@ watch(() => route.query.tab, () => {
 
 .ai-toggle-desc {
   font-size: 12px;
-  color: #909399;
+  color: var(--info-text);
 }
 
 .ai-config-header {
@@ -2212,12 +2239,12 @@ watch(() => route.query.tab, () => {
 
 .ai-desc-text {
   font-size: 12px;
-  color: #909399;
+  color: var(--info-text);
 }
 
 .form-item-tip {
   font-size: 12px;
-  color: #909399;
+  color: var(--info-text);
   margin-left: 8px;
 }
 .plugin-actions {
@@ -2236,14 +2263,14 @@ watch(() => route.query.tab, () => {
 }
 
 .text-muted {
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
 }
 
 .form-hint {
   margin-top: 4px;
   font-size: 12px;
   line-height: 1.5;
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
 }
 
 .webhook-test-result {
@@ -2271,6 +2298,6 @@ watch(() => route.query.tab, () => {
 .webhook-keyword-tip {
   flex: 1;
   font-size: 12px;
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
 }
 </style>

@@ -45,9 +45,9 @@
         <el-table-column prop="progress" label="进度" width="80">
           <template #default="{ row }">
             <el-progress v-if="row.status === 'running' || row.status === 'processing'" :percentage="row.progress || 0" :stroke-width="14" style="width: 50px" />
-            <span v-else-if="row.status === 'completed'" style="color: #67c23a">已完成</span>
-            <span v-else-if="row.status === 'queued'" style="color: #909399">等待中</span>
-            <span v-else style="color: #909399">--</span>
+            <span v-else-if="row.status === 'completed'" style="color: var(--success-text)">已完成</span>
+            <span v-else-if="row.status === 'queued'" style="color: var(--info-text)">等待中</span>
+            <span v-else style="color: var(--info-text)">--</span>
           </template>
         </el-table-column>
         <el-table-column prop="created_by_name" label="创建人" width="80" show-overflow-tooltip />

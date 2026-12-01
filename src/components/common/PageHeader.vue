@@ -35,7 +35,7 @@ defineProps<{
 .page-header-title {
   font-size: var(--font-size-20);
   font-weight: var(--font-weight-600);
-  color: var(--color-text-primary);
+  color: var(--fg-default);
   line-height: var(--line-height-tight);
   margin: 0;
   letter-spacing: var(--letter-spacing-tight);
@@ -43,7 +43,7 @@ defineProps<{
 
 .page-header-desc {
   font-size: var(--font-size-14);
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
   margin: var(--spacing-4) 0 0;
 }
 

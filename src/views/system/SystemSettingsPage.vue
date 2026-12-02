@@ -1742,6 +1742,8 @@ const aiSourceHint = ref('')
 const selectedProviderHint = ref('')
 // 当前厂商实际使用的调用通道（LiteLLM 前缀）
 const selectedProviderChannel = ref('')
+// 上一次由厂商自动填入的接口地址（用于切到"自定义"时判断是否清空）
+const lastAutoApiBase = ref('')
 
 // ===== 厂商目录交互 =====
 
@@ -1821,8 +1823,12 @@ async function loadProviderModels(code: string) {
 /** 根据已保存的 provider 值 + 接口地址反查厂商编码（provider 值即厂商 code） */
 function resolveProviderCode(provider: string, apiBase: string) {
   if (!provider) return ''
+  // 1) 厂商与地址完全一致
   const exact = aiProviders.value.find(p => p.provider === provider && (p.api_base || '') === (apiBase || ''))
   if (exact) return exact.code
+  // 2) provider 是通用前缀 openai + 自定义地址（代理/中转）→ 归为"自定义 OpenAI 兼容接口"
+  if (provider === 'openai' && apiBase) return 'custom'
+  // 3) 只按 provider 值匹配
   const fallback = aiProviders.value.find(p => p.provider === provider)
   return fallback ? fallback.code : provider
 }
@@ -1839,9 +1845,15 @@ function handleProviderChange(code: string) {
   }
   // 存的是厂商 code 原样，调用时由后端翻译成 LiteLLM 通道
   configForm.provider = p.provider || p.code
-  if (p.api_base) {
+  if (p.code === 'custom') {
+    // 切到"自定义"：清掉上一个厂商自动填的地址（手工输入的地址保留）
+    if (configForm.api_base && configForm.api_base === lastAutoApiBase.value) {
+      configForm.api_base = ''
+    }
+  } else if (p.api_base) {
     configForm.api_base = p.api_base
   }
+  lastAutoApiBase.value = p.api_base || ''
   selectedProviderHint.value = p.hint || ''
   selectedProviderChannel.value = p.channel || ''
   loadProviderModels(code)
@@ -1871,7 +1883,10 @@ async function handleFetchLiveModels() {
     modelOptions.value = models
     ElMessage.success(`已获取 ${models.length} 个模型`)
   } catch (err: any) {
-    ElMessage.error(err?.response?.data?.message || err?.message || '获取模型列表失败')
+    // axios 错误已由响应拦截器统一提示，这里只处理非 axios 异常，避免重复弹窗
+    if (!err?.isAxiosError) {
+      ElMessage.error(err?.message || '获取模型列表失败')
+    }
   } finally {
     fetchingLiveModels.value = false
   }
@@ -1889,7 +1904,10 @@ async function handleRefreshSource(source: string) {
     )
     await loadAiProviders()
   } catch (err: any) {
-    ElMessage.error(err?.response?.data?.message || err?.message || '刷新失败')
+    // axios 错误已由响应拦截器统一提示，这里只处理非 axios 异常，避免重复弹窗
+    if (!err?.isAxiosError) {
+      ElMessage.error(err?.message || '刷新失败')
+    }
   } finally {
     refreshingSource.value = ''
   }
@@ -1983,6 +2001,7 @@ function openCreateConfig() {
   modelOptions.value = []
   selectedProviderHint.value = ''
   selectedProviderChannel.value = ''
+  lastAutoApiBase.value = ''
   showConfigForm.value = true
 }
 
@@ -2006,6 +2025,7 @@ function handleEditConfig(row: any) {
   modelOptions.value = []
   selectedProviderHint.value = ''
   selectedProviderChannel.value = ''
+  lastAutoApiBase.value = ''
   if (selectedProviderCode.value) {
     loadProviderModels(selectedProviderCode.value)
   }

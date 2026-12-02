@@ -329,50 +329,65 @@
               </el-table>
             </el-card>
 
-            <!-- 编辑/新建表单 -->
-            <el-card v-if="showConfigForm" shadow="hover">
+            <!-- 编辑/新建表单 + 右侧数据源说明 -->
+            <el-row v-if="showConfigForm" :gutter="16">
+              <el-col :span="15">
+            <el-card shadow="hover">
               <template #header>
                 <span>{{ isEditingConfig ? '编辑配置' : '新建配置' }}</span>
               </template>
-              <el-form :model="configForm" label-width="140px" style="max-width: 800px">
+              <el-form :model="configForm" label-width="140px">
                 <el-form-item label="配置名称" required>
                   <el-input v-model="configForm.config_name" placeholder="输入配置名称" />
                 </el-form-item>
-                <el-row :gutter="16">
-                  <el-col :span="8">
-                    <el-form-item label="Provider">
-                      <template #label>
-                        <span>Provider</span>
-                        <el-tooltip content="模型提供商前缀，参考：openai / deepseek / claude / anthropic / gemini 等。API代理（如 OneAPI）通常填 openai" placement="top">
-                          <el-icon style="margin-left: 4px; cursor: pointer;"><QuestionFilled /></el-icon>
-                        </el-tooltip>
-                      </template>
-                      <el-input v-model="configForm.provider" placeholder="如 openai" />
-                    </el-form-item>
-                  </el-col>
-                  <el-col :span="8">
-                    <el-form-item label="模型名称" required>
-                      <template #label>
-                        <span>模型名称</span>
-                        <el-tooltip content="在 AI 服务商后台或代理平台（如 OneAPI）中配置的模型名称，如 gpt-4o / deepseek-chat 等" placement="top">
-                          <el-icon style="margin-left: 4px; cursor: pointer;"><QuestionFilled /></el-icon>
-                        </el-tooltip>
-                      </template>
-                      <el-input v-model="configForm.model_name" placeholder="如 gpt-4o / deepseek-chat" />
-                    </el-form-item>
-                  </el-col>
-                  <el-col :span="8">
-                    <el-form-item label="API地址">
-                      <template #label>
-                        <span>API地址</span>
-                        <el-tooltip content="AI服务商的 API 地址。有代理时填代理地址（如 https://your-proxy.com/v1/chat/completions），直连时填服务商地址，留空用 LiteLLM 默认" placement="top">
-                          <el-icon style="margin-left: 4px; cursor: pointer;"><QuestionFilled /></el-icon>
-                        </el-tooltip>
-                      </template>
-                      <el-input v-model="configForm.api_base" placeholder="留空使用LiteLLM默认" />
-                    </el-form-item>
-                  </el-col>
-                </el-row>
+                <el-form-item label="Provider">
+                  <div style="width: 100%">
+                    <el-select
+                      v-model="selectedProviderCode"
+                      filterable
+                      allow-create
+                      placeholder="选择或输入厂商"
+                      style="width: 100%"
+                      :loading="providersLoading"
+                      @change="handleProviderChange"
+                    >
+                      <el-option
+                        v-for="p in aiProviders"
+                        :key="p.code"
+                        :label="p.name"
+                        :value="p.code"
+                      >
+                        <div class="ai-option-row">
+                          <span>{{ p.name }}</span>
+                          <span v-if="p.api_base" class="ai-option-api">{{ p.api_base }}</span>
+                        </div>
+                      </el-option>
+                    </el-select>
+                    <div v-if="configForm.provider" class="ai-form-hint">
+                      Provider 值：<b>{{ configForm.provider }}</b>
+                      <span v-if="selectedProviderChannel"> · 请求通道：{{ selectedProviderChannel }}</span>
+                      <span v-if="selectedProviderHint">{{ selectedProviderHint }}</span>
+                    </div>
+                  </div>
+                </el-form-item>
+                <el-form-item label="模型名称" required>
+                  <div style="display: flex; gap: 8px; width: 100%">
+                    <el-select
+                      v-model="configForm.model_name"
+                      filterable
+                      allow-create
+                      placeholder="选择或输入模型"
+                      style="flex: 1"
+                      :loading="modelsLoading"
+                    >
+                      <el-option v-for="m in modelOptions" :key="m" :label="m" :value="m" />
+                    </el-select>
+                    <el-button :loading="fetchingLiveModels" @click="handleFetchLiveModels">按 Key 拉取</el-button>
+                  </div>
+                </el-form-item>
+                <el-form-item label="API地址">
+                  <el-input v-model="configForm.api_base" placeholder="留空使用LiteLLM默认" />
+                </el-form-item>
                 <el-form-item label="API Key">
                   <el-input v-model="configForm.api_key" type="password" show-password :placeholder="isEditingConfig ? '留空不修改' : '输入API Key'" />
                 </el-form-item>
@@ -446,6 +461,44 @@
                 </el-form-item>
               </el-form>
             </el-card>
+              </el-col>
+              <el-col :span="9">
+                <el-card shadow="hover" class="ai-source-card">
+                  <template #header>
+                    <span>填写说明与数据来源</span>
+                  </template>
+                  <div class="ai-source-desc">
+                    <p><b>Provider</b>：选择厂商后自动填入 LiteLLM 前缀与官方接口地址；也可直接输入前缀（openai / deepseek / claude / anthropic / gemini）。用 OneAPI 等代理时通常填 openai。</p>
+                    <p><b>模型名称</b>：下拉为在线获取的厂商模型列表；点「按 Key 拉取」会用已填的 API Key 请求厂商自己的模型接口，得到该 Key 实际可用的模型。部分厂商需填写专属模型ID（如火山方舟的推理接入点ID），可直接手工输入。</p>
+                    <p><b>API地址</b>：选择厂商后自动填入，可手工修改；有代理时填代理地址，留空用 LiteLLM 内置默认地址。</p>
+                  </div>
+                  <el-divider style="margin: 12px 0" />
+                  <div class="ai-source-desc">
+                    <p><b>L1 在线目录</b>：models.dev 提供的厂商清单与官方接口地址，自动获取，24 小时更新一次。</p>
+                    <p><b>L2 LiteLLM 清单</b>：LiteLLM 官方模型清单，在线不可达时自动兜底。</p>
+                    <p><b>L3 手工输入</b>：厂商与模型下拉均可直接输入，适用于 OneAPI 等代理场景。</p>
+                    <p class="ai-source-note">自动填充仅为预填，接口地址与模型名称随时可以手工修改。</p>
+                  </div>
+                  <el-divider style="margin: 12px 0" />
+                  <div class="ai-source-status">
+                    <div v-for="s in aiSourceList" :key="s.key" class="ai-source-row">
+                      <span class="ai-source-name">{{ s.name }}</span>
+                      <el-tag :type="s.available ? 'success' : 'info'" size="small" effect="plain">
+                        {{ s.available ? '可用' : '不可用' }}
+                      </el-tag>
+                      <span class="ai-source-meta">{{ s.item_count }} 家 / {{ s.model_count }} 模型</span>
+                      <span class="ai-source-meta">{{ s.timeText }}</span>
+                    </div>
+                  </div>
+                  <el-divider style="margin: 12px 0" />
+                  <div class="ai-source-actions">
+                    <el-button size="small" :loading="refreshingSource === 'models_dev'" @click="handleRefreshSource('models_dev')">拉取 models.dev 最新数据</el-button>
+                    <el-button size="small" :loading="refreshingSource === 'litellm'" @click="handleRefreshSource('litellm')">更新 LiteLLM 模型清单</el-button>
+                  </div>
+                  <div v-if="aiSourceHint" class="ai-source-note" style="margin-top: 8px">{{ aiSourceHint }}</div>
+                </el-card>
+              </el-col>
+            </el-row>
 
             <!-- 知识库管理（全局） -->
             <el-card shadow="hover" style="margin-bottom: 16px">
@@ -1020,6 +1073,7 @@ import {
   getAiSettings, saveAiSettings,
   getAiModelConfigs, createAiModelConfig, updateAiModelConfig,
   deleteAiModelConfig, activateAiModelConfig, testAiModelConfig, testAiModelConnection,
+  getAiProviders, getAiProviderModels, fetchAiProviderModels, refreshAiProviderSource,
   getAiKnowledge, uploadAiKnowledge, deleteAiKnowledge, getAiKnowledgeHits,
   getPlugins, uploadPlugin, validatePlugin, deployPlugin, uninstallPlugin, deletePluginFile, restartService,
   getNotifyTargets, createNotifyTarget, updateNotifyTarget, deleteNotifyTarget,
@@ -1670,6 +1724,177 @@ const knowledgeList = ref<any[]>([])
 const knowledgeUploadRef = ref()
 const knowledgeFile = ref<File | null>(null)
 
+// ===== AI 厂商目录 =====
+// 厂商下拉（在线获取，失败时后端返回 LiteLLM 清单兜底）
+const aiProviders = ref<any[]>([])
+const providersLoading = ref(false)
+// 当前选中的厂商编码（与 configForm.provider 的 LiteLLM 前缀不同：多个厂商可能共用 openai 前缀）
+const selectedProviderCode = ref('')
+// 模型下拉选项
+const modelOptions = ref<string[]>([])
+const modelsLoading = ref(false)
+const fetchingLiveModels = ref(false)
+// 手动刷新数据源
+const refreshingSource = ref('')
+const aiSourceList = ref<any[]>([])
+const aiSourceHint = ref('')
+// 当前厂商的补充提示（如"该厂商需使用其 OpenAI 兼容地址"）
+const selectedProviderHint = ref('')
+// 当前厂商实际使用的调用通道（LiteLLM 前缀）
+const selectedProviderChannel = ref('')
+
+// ===== 厂商目录交互 =====
+
+function formatSourceTime(ts?: number | null) {
+  if (!ts) return '未更新'
+  const d = new Date(ts * 1000)
+  return `更新于 ${d.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}`
+}
+
+function buildSourceList(sources: any) {
+  const list: any[] = []
+  const dev = sources?.models_dev
+  if (dev) {
+    list.push({
+      key: 'models_dev',
+      name: 'L1 在线目录 (models.dev)',
+      available: !!dev.available,
+      item_count: dev.item_count || 0,
+      model_count: dev.model_count || 0,
+      timeText: formatSourceTime(dev.fetched_at),
+    })
+  }
+  const llm = sources?.litellm
+  if (llm) {
+    list.push({
+      key: 'litellm',
+      name: 'L2 LiteLLM 清单',
+      available: !!llm.available,
+      item_count: llm.item_count || 0,
+      model_count: llm.model_count || 0,
+      timeText: llm.from_cache ? formatSourceTime(llm.fetched_at) : '随包本地清单',
+    })
+  }
+  aiSourceList.value = list
+}
+
+async function loadAiProviders() {
+  providersLoading.value = true
+  try {
+    const res = await getAiProviders() as any
+    const data = res?.data || res
+    aiProviders.value = data?.providers || []
+    buildSourceList(data?.sources)
+    const refreshing = (data?.sources?.models_dev?.refreshing) || (data?.sources?.litellm?.refreshing)
+    if (refreshing) {
+      aiSourceHint.value = '在线目录正在后台更新，稍后自动刷新即可'
+    } else if (data?.sources?.models_dev && !data.sources.models_dev.available) {
+      aiSourceHint.value = '在线目录暂不可用（外网不可达），已回退 LiteLLM 本地清单，地址与模型可手工填写'
+    } else {
+      aiSourceHint.value = ''
+    }
+  } catch (e: any) {
+    aiProviders.value = []
+    aiSourceHint.value = '厂商清单获取失败，可直接手工填写 Provider / 模型名称 / API地址'
+  } finally {
+    providersLoading.value = false
+  }
+}
+
+async function loadProviderModels(code: string) {
+  if (!code || code === 'custom') {
+    modelOptions.value = []
+    return
+  }
+  modelsLoading.value = true
+  try {
+    const res = await getAiProviderModels(code) as any
+    const data = res?.data || res
+    modelOptions.value = data?.models || []
+  } catch {
+    modelOptions.value = []
+  } finally {
+    modelsLoading.value = false
+  }
+}
+
+/** 根据已保存的 provider 值 + 接口地址反查厂商编码（provider 值即厂商 code） */
+function resolveProviderCode(provider: string, apiBase: string) {
+  if (!provider) return ''
+  const exact = aiProviders.value.find(p => p.provider === provider && (p.api_base || '') === (apiBase || ''))
+  if (exact) return exact.code
+  const fallback = aiProviders.value.find(p => p.provider === provider)
+  return fallback ? fallback.code : provider
+}
+
+function handleProviderChange(code: string) {
+  const p = aiProviders.value.find(x => x.code === code)
+  if (!p) {
+    // 手工输入的厂商 code，保持用户输入，不动其它字段
+    configForm.provider = code
+    modelOptions.value = []
+    selectedProviderHint.value = ''
+    selectedProviderChannel.value = ''
+    return
+  }
+  // 存的是厂商 code 原样，调用时由后端翻译成 LiteLLM 通道
+  configForm.provider = p.provider || p.code
+  if (p.api_base) {
+    configForm.api_base = p.api_base
+  }
+  selectedProviderHint.value = p.hint || ''
+  selectedProviderChannel.value = p.channel || ''
+  loadProviderModels(code)
+}
+
+async function handleFetchLiveModels() {
+  if (!configForm.api_base.trim()) {
+    ElMessage.warning('请先填写 API 地址')
+    return
+  }
+  if (!configForm.api_key.trim()) {
+    ElMessage.warning('请先填写 API Key，厂商接口需要鉴权才能返回模型列表')
+    return
+  }
+  fetchingLiveModels.value = true
+  try {
+    const res = await fetchAiProviderModels({
+      api_base: configForm.api_base,
+      api_key: configForm.api_key,
+    }) as any
+    const data = res?.data || res
+    const models: string[] = data?.models || []
+    if (!models.length) {
+      ElMessage.warning('厂商未返回可用模型')
+      return
+    }
+    modelOptions.value = models
+    ElMessage.success(`已获取 ${models.length} 个模型`)
+  } catch (err: any) {
+    ElMessage.error(err?.response?.data?.message || err?.message || '获取模型列表失败')
+  } finally {
+    fetchingLiveModels.value = false
+  }
+}
+
+async function handleRefreshSource(source: string) {
+  refreshingSource.value = source
+  try {
+    const res = await refreshAiProviderSource(source) as any
+    const data = res?.data || res
+    ElMessage.success(
+      data?.skipped
+        ? (data.message || '已有刷新任务在进行')
+        : `刷新完成，共 ${data?.item_count || 0} 个厂商 / ${data?.model_count || 0} 个模型`
+    )
+    await loadAiProviders()
+  } catch (err: any) {
+    ElMessage.error(err?.response?.data?.message || err?.message || '刷新失败')
+  } finally {
+    refreshingSource.value = ''
+  }
+}
+
 // 知识库命中详情
 const knowledgeHitDialogVisible = ref(false)
 const knowledgeHitDialogTitle = ref('')
@@ -1754,6 +1979,10 @@ function openCreateConfig() {
   isEditingConfig.value = false
   editingConfigId.value = null
   Object.assign(configForm, defaultConfigForm)
+  selectedProviderCode.value = ''
+  modelOptions.value = []
+  selectedProviderHint.value = ''
+  selectedProviderChannel.value = ''
   showConfigForm.value = true
 }
 
@@ -1773,6 +2002,13 @@ function handleEditConfig(row: any) {
   configForm.max_retries = row.max_retries ?? 3
   configForm.system_prompt = row.system_prompt || ''
   configForm.user_prompt_template = row.user_prompt_template || ''
+  selectedProviderCode.value = resolveProviderCode(configForm.provider, configForm.api_base)
+  modelOptions.value = []
+  selectedProviderHint.value = ''
+  selectedProviderChannel.value = ''
+  if (selectedProviderCode.value) {
+    loadProviderModels(selectedProviderCode.value)
+  }
   showConfigForm.value = true
 }
 
@@ -2140,7 +2376,10 @@ const tabLoaders: Record<string, () => Promise<void>> = {
   },
   apps: loadDataApps,
   engine: loadEngineSettings,
-  ai: loadAiConfigs,
+  ai: async () => {
+    await loadAiConfigs()
+    await loadAiProviders()
+  },
   license: loadLicenseInfo,
   plugins: loadPlugins,
   notify: async () => {
@@ -2180,6 +2419,56 @@ watch(() => route.query.tab, () => {
   display: flex;
   justify-content: center;
   margin-top: 16px;
+}
+
+/* ===== AI 厂商目录（数据来源与兜底说明） ===== */
+.ai-option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ai-form-hint {
+  font-size: 12px;
+  color: var(--fg-subtle);
+  line-height: 1.6;
+  margin-top: 4px;
+}
+.ai-option-api {
+  color: var(--fg-subtle);
+  font-size: 12px;
+}
+.ai-source-desc {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--fg-subtle);
+}
+.ai-source-desc p {
+  margin: 0 0 6px 0;
+}
+.ai-source-note {
+  color: var(--info-text);
+}
+.ai-source-status {
+  font-size: 12px;
+}
+.ai-source-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.ai-source-name {
+  color: var(--fg-default);
+}
+.ai-source-meta {
+  color: var(--fg-subtle);
+}
+.ai-source-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .logo-preview-wrapper {
   display: flex;

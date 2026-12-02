@@ -386,6 +386,26 @@ export async function testAiModelConnection(data: Record<string, any>) {
 }
 
 // ============================================================
+// AI 厂商目录（厂商清单 / 模型清单 / 手动刷新数据源）
+// ============================================================
+
+export async function getAiProviders() {
+  return client.get('/ai-providers')
+}
+
+export async function getAiProviderModels(code: string) {
+  return client.get(`/ai-providers/${encodeURIComponent(code)}/models`)
+}
+
+export async function fetchAiProviderModels(data: Record<string, any>) {
+  return client.post('/ai-providers/fetch-models', data)
+}
+
+export async function refreshAiProviderSource(source: string) {
+  return client.post('/ai-providers/refresh', { source })
+}
+
+// ============================================================
 // 文档下载
 // ============================================================
 

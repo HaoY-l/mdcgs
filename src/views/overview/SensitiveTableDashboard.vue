@@ -107,7 +107,7 @@
                 :title="row.upgrade > 0 ? `原等级: ${row.base_level} → 现等级: ${row.level} ↑+${row.upgrade}` : `等级: ${row.level}`">
                 {{ row.level }}<span v-if="row.upgrade > 0" class="upgrade-indicator">↑+{{ row.upgrade }}</span><span v-if="row.is_manual_locked" style="margin-left:4px">🔒</span>
               </span>
-              <span v-else style="color:#999">-</span>
+              <span v-else style="color:var(--fg-placeholder)">-</span>
             </template>
           </el-table-column>
           <el-table-column label="是否敏感" min-width="80" align="center" sortable="custom" prop="is_sensitive">
@@ -120,7 +120,7 @@
           <el-table-column prop="field_count" label="字段总数" min-width="80" align="right" sortable="custom" />
           <el-table-column prop="sensitive_count" label="敏感字段数" min-width="80" align="right" sortable="custom">
             <template #default="{ row }">
-              <span :style="{ color: row.sensitive_count > 0 ? '#ef4444' : '#666' }">
+              <span :style="{ color: row.sensitive_count > 0 ? 'var(--danger-text)' : 'var(--fg-subtle)' }">
                 {{ row.sensitive_count }}
               </span>
             </template>
@@ -131,7 +131,7 @@
                 <el-tag v-for="cat in row.categories.slice(0, 3)" :key="cat" size="small" style="margin-right: 4px; margin-bottom: 2px" effect="plain">{{ cat }}</el-tag>
                 <el-tag v-if="row.categories.length > 3" size="small" type="info" effect="plain">+{{ row.categories.length - 3 }}</el-tag>
               </template>
-              <span v-else style="color:#c0c4cc">-</span>
+              <span v-else style="color:var(--fg-disabled)">-</span>
             </template>
           </el-table-column>
           <el-table-column prop="task_name" label="所属任务" min-width="130" show-overflow-tooltip sortable="custom" />
@@ -194,7 +194,7 @@
           </el-table-column>
           <el-table-column label="升级级数" width="90" align="center">
             <template #default="{ row }">
-              <span style="color:#10b981;font-weight:600">+{{ row.upgrade_level }}</span>
+              <span style="color:var(--success-text);font-weight:600">+{{ row.upgrade_level }}</span>
             </template>
           </el-table-column>
           <el-table-column label="操作" width="110" align="center">
@@ -220,12 +220,15 @@
         <el-form-item label="当前等级">
           <el-tag size="small" :style="getLevelBadgeStyle(changeLevelForm.current_level)">{{ changeLevelForm.current_level }}</el-tag>
           <span v-if="changeLevelForm.upgrade > 0" class="upgrade-indicator" style="margin-left:6px">↑+{{ changeLevelForm.upgrade }}</span>
-          <span v-if="changeLevelForm.upgrade > 0" style="margin-left:8px;font-size:12px;color:#999">(原等级: {{ changeLevelForm.base_level }})</span>
+          <span v-if="changeLevelForm.upgrade > 0" style="margin-left:8px;font-size:12px;color:var(--fg-placeholder)">(原等级: {{ changeLevelForm.base_level }})</span>
         </el-form-item>
         <el-form-item label="新等级" required>
-          <el-select v-model="changeLevelForm.new_level" placeholder="选择新等级" style="width:100%">
-            <el-option v-for="l in levelOptions" :key="l" :label="l" :value="l" />
+          <el-select v-model="changeLevelForm.new_level" placeholder="请选择新的等级" style="width:100%">
+            <el-option v-for="l in systemLevelOptions" :key="l" :label="l" :value="l" />
           </el-select>
+          <div class="form-hint">
+            变更的是该表的聚合级别（系统数据分级），与页面自定义的等级规则无关。
+          </div>
         </el-form-item>
         <el-form-item label="变更原因">
           <el-input v-model="changeLevelForm.reason" type="textarea" :rows="2" placeholder="请输入变更原因" />
@@ -245,7 +248,7 @@
         </el-form-item>
         <el-form-item label="基础级别" required>
           <el-select v-model="ruleForm.level_code" placeholder="选择级别" style="width:100%">
-            <el-option v-for="l in levelOptions" :key="l" :label="l" :value="l" />
+            <el-option v-for="l in systemLevelOptions" :key="l" :label="l" :value="l" />
           </el-select>
         </el-form-item>
         <el-form-item label="敏感字段条件" required>
@@ -305,6 +308,12 @@ import * as echarts from 'echarts'
 import { getSensitiveTables, invalidateOverviewCache, getSensitiveTableRules, saveSensitiveTableRules } from '@/api/overview'
 import { getLevels } from '@/api/classification'
 import client from '@/api/client'
+import { cssVar } from '@/utils/css-var'
+import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT, onThemeChange, gradient } from '@/utils/chart-palette'
+import { adaptColorForTheme, chartLevelColor } from '@/utils/color'
+import { levelTextColor, levelChartColor, levelColor } from '@/utils/level-colors'
+import { changeTableLevel } from '@/api/task'
+import { activeLevels } from '@/composables/useLevels'
 
 // ===== 状态 =====
 const pageLoading = ref(false)
@@ -326,6 +335,8 @@ const tableRules = ref<any[]>([])
 // 变更等级
 const changeLevelForm = reactive({
   table_name: '',
+  asset_id: null as number | null,
+  database_name: '',
   current_level: '',
   new_level: '',
   reason: '',
@@ -382,22 +393,21 @@ const filteredDatabases = computed(() => {
 
 // 统计卡片
 const statCards = reactive([
-  { key: 'total_assets', label: '资产总数', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>', color: '#2563eb', bg: '#eff6ff', value: null as string | null },
-  { key: 'total_tables', label: '总表数', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>', color: '#8b5cf6', bg: '#f5f3ff', value: null },
-  { key: 'sensitive_tables', label: '敏感表数', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>', color: '#ef4444', bg: '#fef2f2', value: null },
-  { key: 'sensitive_ratio', label: '敏感率', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>', color: '#6b7280', bg: '#f3f4f6', value: null },
+  { key: 'total_assets', label: '资产总数', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>', color: 'var(--fg-default)', bg: 'var(--accent-subtle)', value: null as string | null },
+  { key: 'total_tables', label: '总表数', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>', color: 'var(--fg-default)', bg: 'var(--accent-subtle)', value: null },
+  { key: 'sensitive_tables', label: '敏感表数', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>', color: 'var(--danger-text)', bg: 'var(--danger-subtle)', value: null },
+  { key: 'sensitive_ratio', label: '敏感率', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>', color: 'var(--danger-text)', bg: 'var(--danger-subtle)', value: null },
 ])
 
 // 级别颜色映射
 const levelColorMap = ref<Record<string, string>>({})
 
-// 级别选项（从 levelRules 动态生成）
-const levelOptions = computed(() => {
-  return [...levelRules.value]
-    .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
-    .map(l => l.level_code)
-    .filter(Boolean)
-})
+// 系统数据分级选项（L0~L9）。
+// 「变更表聚合级别」写的是 TableAggregationLevel.aggregation_level_code_manual，
+// 即系统分级代码，与页面自定义的等级规则（levelRules）不是一回事。
+const systemLevelOptions = computed(() =>
+  activeLevels.value.map(l => l.level_code).filter(Boolean)
+)
 
 // 图表 refs
 const levelDistChartRef = ref<HTMLElement | null>(null)
@@ -412,8 +422,9 @@ let levelSensitivityChart: echarts.ECharts | null = null
 // ===== 辅助函数 =====
 function getLevelBadgeStyle(level: string): Record<string, string> {
   const color = levelColorMap.value[level]
-  if (!color) return { backgroundColor: '#6b7280', color: '#fff', borderRadius: '4px', padding: '2px 8px', fontSize: '12px', fontWeight: '600' }
-  return { backgroundColor: color, color: '#fff', borderRadius: '4px', padding: '2px 8px', fontSize: '12px', fontWeight: '600' }
+  if (!color) return { backgroundColor: CHART_SEMANTIC.neutral(), color: CHART_BG.surface(), borderRadius: '4px', padding: '2px 8px', fontSize: '12px', fontWeight: '600' }
+  // 底色 = DB 真值；文字色由底色自动计算
+  return { backgroundColor: levelColor(level, color), color: levelTextColor(level, color), borderRadius: '4px', padding: '2px 8px', fontSize: '12px', fontWeight: '600' }
 }
 
 // ===== 数据加载 =====
@@ -428,7 +439,10 @@ async function loadLevelColors() {
       }
     }
   } catch {
-    levelColorMap.value = { L1: '#52C41A', L2: '#FF7A00', L3: '#FF4D4F', L4: '#CF1322', L5: '#8C1D18' }
+    levelColorMap.value = { L1: '#818CF8', L2: '#4F46E5', L3: '#312E81', L4: '#312E81', L5: '#312E81' }
+    for (const k of Object.keys(levelColorMap.value)) {
+      levelColorMap.value[k] = adaptColorForTheme(levelColorMap.value[k])
+    }
   }
 }
 
@@ -494,13 +508,17 @@ function renderCharts(chartData: any) {
     if (!levelDistChart) levelDistChart = echarts.init(levelDistChartRef.value)
     const dist = chartData.level_distribution || []
     levelDistChart.setOption({
-      tooltip: { trigger: 'item', backgroundColor: '#1e293b', borderColor: '#1e293b', textStyle: { color: '#e2e8f0', fontSize: 12 }, formatter: '{b}: {c} 表 ({d}%)' },
+      tooltip: { trigger: 'item', backgroundColor: cssVar('--bg-tooltip'), borderColor: cssVar('--border-sidebar'), textStyle: { color: CHART_TEXT.onTooltip(), fontSize: 12 }, formatter: '{b}: {c} 表 ({d}%)' },
       series: [{
         type: 'pie', radius: ['42%', '68%'], center: ['50%', '50%'],
-        label: { show: true, formatter: '{b}\n{d}%', fontSize: 12, color: '#374151' },
+        label: { show: true, formatter: '{b}\n{d}%', fontSize: 12, color: CHART_TEXT.muted(), lineHeight: 16 },
+        labelLine: { length: 8, length2: 8, lineStyle: { color: CHART_BORDER.strong(), width: 1 } },
         emphasis: { label: { show: true, fontSize: 14, fontWeight: 'bold' } },
-        itemStyle: { borderRadius: 4, borderColor: '#fff', borderWidth: 2 },
-        data: dist.map((d: any) => ({ name: d.level_code, value: d.count, itemStyle: { color: d.color || '#909399' } })),
+        itemStyle: { borderRadius: 4, borderColor: CHART_BG.surface(), borderWidth: 1 },
+        data: dist.map((d: any) => ({
+          name: d.level_code, value: d.count,
+          itemStyle: { color: gradient(levelChartColor(d.level_code, d.color) || CHART_SEMANTIC.neutral(), 0.95, 0.72) },
+        })),
       }],
     }, true)
   }
@@ -511,11 +529,11 @@ function renderCharts(chartData: any) {
     const deptData = chartData.dept_sensitive_counts || []
     if (!deptData.length) { deptSensitiveChart.setOption({ series: [] }, true); return }
     deptSensitiveChart.setOption({
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: '#1e293b', borderColor: '#1e293b', textStyle: { color: '#e2e8f0', fontSize: 12 } },
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: cssVar('--bg-tooltip'), borderColor: cssVar('--border-sidebar'), textStyle: { color: CHART_TEXT.onTooltip(), fontSize: 12 } },
       grid: { left: 50, right: 16, top: 12, bottom: 36 },
-      xAxis: { type: 'category', data: deptData.map((d: any) => d.group), axisLabel: { fontSize: 11, color: '#9ca3af', rotate: deptData.length > 4 ? 25 : 0, interval: 0, overflow: 'truncate', width: 64 }, axisLine: { lineStyle: { color: '#e5e7eb' } } },
-      yAxis: { type: 'value', splitLine: { lineStyle: { color: '#f3f4f6' } }, axisLabel: { fontSize: 11, color: '#9ca3af' } },
-      series: [{ type: 'bar', barWidth: 28, data: deptData.map((d: any) => ({ value: d.count, itemStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: '#ef4444' }, { offset: 1, color: '#f87171' }]), borderRadius: [4, 4, 0, 0] } })) }],
+      xAxis: { type: 'category', data: deptData.map((d: any) => d.group), axisLabel: { fontSize: 11, color: cssVar('--fg-subtle'), rotate: deptData.length > 4 ? 25 : 0, interval: 0, overflow: 'truncate', width: 64 }, axisLine: { show: false } },
+      yAxis: { type: 'value', splitLine: { lineStyle: { color: cssVar('--border-subtle'), type: 'dashed' } }, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle') } },
+      series: [{ type: 'bar', barWidth: 28, data: deptData.map((d: any) => ({ value: d.count, itemStyle: { color: gradient(CHART_SEMANTIC.sensitive(), 0.92, 0.55), borderRadius: [4, 4, 0, 0] } })) }],
     }, true)
   }
 
@@ -525,11 +543,11 @@ function renderCharts(chartData: any) {
     const sysData = chartData.system_sensitive_counts || []
     if (!sysData.length) { systemSensitiveChart.setOption({ series: [] }, true); return }
     systemSensitiveChart.setOption({
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: '#1e293b', borderColor: '#1e293b', textStyle: { color: '#e2e8f0', fontSize: 12 } },
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: cssVar('--bg-tooltip'), borderColor: cssVar('--border-sidebar'), textStyle: { color: CHART_TEXT.onTooltip(), fontSize: 12 } },
       grid: { left: 50, right: 16, top: 12, bottom: 36 },
-      xAxis: { type: 'category', data: sysData.map((d: any) => d.group), axisLabel: { fontSize: 11, color: '#9ca3af', rotate: sysData.length > 4 ? 25 : 0, interval: 0, overflow: 'truncate', width: 64 }, axisLine: { lineStyle: { color: '#e5e7eb' } } },
-      yAxis: { type: 'value', splitLine: { lineStyle: { color: '#f3f4f6' } }, axisLabel: { fontSize: 11, color: '#9ca3af' } },
-      series: [{ type: 'bar', barWidth: 28, data: sysData.map((d: any) => ({ value: d.count, itemStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: '#f59e0b' }, { offset: 1, color: '#fbbf24' }]), borderRadius: [4, 4, 0, 0] } })) }],
+      xAxis: { type: 'category', data: sysData.map((d: any) => d.group), axisLabel: { fontSize: 11, color: cssVar('--fg-subtle'), rotate: sysData.length > 4 ? 25 : 0, interval: 0, overflow: 'truncate', width: 64 }, axisLine: { show: false } },
+      yAxis: { type: 'value', splitLine: { lineStyle: { color: cssVar('--border-subtle'), type: 'dashed' } }, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle') } },
+      series: [{ type: 'bar', barWidth: 28, data: sysData.map((d: any) => ({ value: d.count, itemStyle: { color: gradient(CHART_SEMANTIC.sensitive(), 0.92, 0.55), borderRadius: [4, 4, 0, 0] } })) }],
     }, true)
   }
 
@@ -538,12 +556,17 @@ function renderCharts(chartData: any) {
     if (!levelSensitivityChart) levelSensitivityChart = echarts.init(levelSensitivityChartRef.value)
     const detail = chartData.level_sensitivity_detail || []
     levelSensitivityChart.setOption({
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: '#1e293b', borderColor: '#1e293b', textStyle: { color: '#e2e8f0', fontSize: 12 }, formatter: '{b}: {c} 表' },
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: cssVar('--bg-tooltip'), borderColor: cssVar('--border-sidebar'), textStyle: { color: CHART_TEXT.onTooltip(), fontSize: 12 }, formatter: '{b}: {c} 表' },
       grid: { left: 50, right: 16, top: 16, bottom: 40 },
-      xAxis: { type: 'category', data: detail.map((d: any) => d.level_code), axisLine: { lineStyle: { color: '#e5e7eb' } }, axisLabel: { fontSize: 12, color: '#6b7280' } },
-      yAxis: { type: 'value', splitLine: { lineStyle: { color: '#f3f4f6' } }, axisLabel: { fontSize: 11, color: '#9ca3af' } },
+      xAxis: { type: 'category', data: detail.map((d: any) => d.level_code), axisLine: { show: false }, axisLabel: { fontSize: 12, color: cssVar('--fg-subtle') } },
+      yAxis: { type: 'value', splitLine: { lineStyle: { color: cssVar('--border-subtle'), type: 'dashed' } }, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle') } },
       series: [
-        { name: '敏感表数量', type: 'bar', barWidth: 36, itemStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: '#ef4444' }, { offset: 1, color: '#f87171' }]), borderRadius: [4, 4, 0, 0] }, data: detail.map((d: any) => d.sensitive || 0) },
+        { name: '敏感表数量', type: 'bar', barWidth: 36, borderRadius: [4, 4, 0, 0],
+          // x 轴已是级别维度 → 颜色冗余编码级别，用分级色阶而非单一语义红
+          data: detail.map((d: any) => ({
+            value: d.sensitive || 0,
+            itemStyle: { color: gradient(levelChartColor(d.level_code, d.color) || CHART_SEMANTIC.sensitive(), 0.92, 0.55) },
+          })) },
       ],
     }, true)
   }
@@ -623,8 +646,11 @@ async function loadTableRules() {
 
 function handleChangeLevel(row: any) {
   changeLevelForm.table_name = row.table_name
+  // 后端按「资产 + 库 + 表」三元组定位聚合级别记录，这三个字段必须带上
+  changeLevelForm.asset_id = row.asset_id ?? null
+  changeLevelForm.database_name = row.database_name || ''
   changeLevelForm.current_level = row.level || '-'
-  changeLevelForm.new_level = row.level || ''
+  changeLevelForm.new_level = ''   // 不预填，避免与当前级别相同导致「看起来没变化」
   changeLevelForm.reason = ''
   changeLevelForm.task_id = row.task_id ?? null
   changeLevelForm.table_id = row.table_id ?? null
@@ -638,15 +664,24 @@ async function handleConfirmLevelChange() {
     ElMessage.warning('请选择新等级')
     return
   }
+  if (changeLevelForm.new_level === changeLevelForm.current_level) {
+    ElMessage.warning('新等级不能与当前等级相同')
+    return
+  }
   if (!changeLevelForm.task_id || !changeLevelForm.table_id) {
     ElMessage.warning('该表无法变更等级（缺少任务或表ID）')
     return
   }
   try {
-    await client.post(`/classification-tasks/${changeLevelForm.task_id}/tables/${changeLevelForm.table_id}/change-level`, {
-      level: changeLevelForm.new_level,
-      reason: changeLevelForm.reason,
-    })
+    await changeTableLevel(
+      changeLevelForm.task_id as number,
+      {
+        asset_id: changeLevelForm.asset_id as number,
+        database_name: changeLevelForm.database_name,
+        table_name: changeLevelForm.table_name,
+      },
+      { level: changeLevelForm.new_level, reason: changeLevelForm.reason },
+    )
     ElMessage.success('等级变更成功')
     showChangeLevelDialog.value = false
     await invalidateOverviewCache()
@@ -726,6 +761,13 @@ watch(showRulesDrawer, async (val) => {
   }
 })
 
+
+/* ── 主题切换 → 重绘图表（ECharts 的颜色在 setOption 时固化，需重新绘制）── */
+let stopThemeWatch: (() => void) | null = null
+onMounted(() => {
+  stopThemeWatch = onThemeChange(() => { fetchData() })
+})
+
 onMounted(async () => {
   pageLoading.value = true
   try {
@@ -738,6 +780,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  stopThemeWatch?.()
   window.removeEventListener('resize', handleResize)
   levelDistChart?.dispose()
   deptSensitiveChart?.dispose()
@@ -750,8 +793,8 @@ onBeforeUnmount(() => {
 <style scoped>
 .page-container { padding: 0 var(--spacing-24) var(--spacing-24); }
 .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
-.page-header h2 { margin: 0; font-size: 18px; font-weight: 600; color: #1d2129; }
-.page-desc { margin: 4px 0 0; font-size: 13px; color: #86909c; }
+.page-header h2 { margin: 0; font-size: 18px; font-weight: 600; color: var(--fg-default); }
+.page-desc { margin: 4px 0 0; font-size: 13px; color: var(--fg-subtle); }
 .header-actions { display: flex; align-items: center; gap: 8px; }
 .header-actions .el-button { display: flex; align-items: center; gap: 4px; }
 .btn-icon { display: flex; align-items: center; }
@@ -759,18 +802,18 @@ onBeforeUnmount(() => {
 
 /* 统计卡片 */
 .stat-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
-.stat-card { display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px; background: #fff; border: 1px solid #e5e6eb; border-radius: 8px; }
+.stat-card { display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; }
 .stat-card-icon { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; flex-shrink: 0; }
 .stat-card-body { flex: 1; min-width: 0; }
-.stat-label { font-size: 12px; font-weight: 500; color: #86909c; margin-bottom: 4px; white-space: nowrap; }
+.stat-label { font-size: 12px; font-weight: 500; color: var(--fg-subtle); margin-bottom: 4px; white-space: nowrap; }
 .stat-value { font-size: 20px; font-weight: 700; line-height: 1.25; }
 @media (max-width: 1200px) { .stat-cards { grid-template-columns: repeat(2, 1fr); } }
 
 /* 图表区域 */
 .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
-.chart-card { background: #fff; border: 1px solid #e5e6eb; border-radius: 8px; overflow: hidden; }
-.chart-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #f2f3f5; }
-.chart-title { font-size: 14px; font-weight: 600; color: #1d2129; }
+.chart-card { background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; overflow: hidden; }
+.chart-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); }
+.chart-title { font-size: 14px; font-weight: 600; color: var(--fg-default); }
 .chart-body { height: 260px; padding: 8px; }
 @media (max-width: 1400px) { .charts-row { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 900px) { .charts-row { grid-template-columns: 1fr; } }
@@ -779,24 +822,24 @@ onBeforeUnmount(() => {
 .filter-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
 
 /* 表格 */
-.table-container { background: #fff; border: 1px solid #e5e6eb; border-radius: 8px; overflow: hidden; padding: 16px; }
+.table-container { background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; overflow: hidden; padding: 16px; }
 .level-badge { display: inline-block; border-radius: 4px; font-size: 12px; font-weight: 600; line-height: 16px; }
-.upgrade-indicator { color: #10b981; font-size: 11px; margin-left: 3px; font-weight: 700; vertical-align: middle; }
+.upgrade-indicator { color: var(--success-text); font-size: 11px; margin-left: 3px; font-weight: 700; vertical-align: middle; }
 .pagination-wrapper { display: flex; justify-content: center; margin-top: 20px; }
 
 /* 抽屉 */
 .drawer-body { padding: 0 16px; }
-.drawer-hint { font-size: 13px; color: #86909c; margin-bottom: 16px; }
+.drawer-hint { font-size: 13px; color: var(--fg-subtle); margin-bottom: 16px; }
 .level-cell { display: flex; align-items: center; gap: 6px; }
 .level-color-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
 .tool-section { margin-bottom: 8px; }
-.tool-section-title { font-size: 14px; font-weight: 600; color: #1d2129; margin-bottom: 12px; }
+.tool-section-title { font-size: 14px; font-weight: 600; color: var(--fg-default); margin-bottom: 12px; }
 .tool-section-row { display: flex; align-items: center; gap: 12px; }
-.tool-section-label { font-size: 13px; color: #374151; white-space: nowrap; }
+.tool-section-label { font-size: 13px; color: var(--fg-muted); white-space: nowrap; }
 .rules-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 12px; }
 .rules-toolbar-left { display: flex; align-items: center; gap: 12px; flex: 1; }
-.rules-hint { font-size: 13px; color: #666; flex: 1; }
-.logic-control { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #f9fafb; border-radius: 6px; margin-bottom: 12px; border: 1px solid #f0f0f0; }
-.logic-label { font-size: 13px; color: #374151; white-space: nowrap; }
-.condition-expr { font-family: monospace; font-size: 12px; color: #374151; }
+.rules-hint { font-size: 13px; color: var(--info-text); flex: 1; }
+.logic-control { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--bg-canvas); border-radius: 6px; margin-bottom: 12px; border: 1px solid var(--border-subtle); }
+.logic-label { font-size: 13px; color: var(--fg-muted); white-space: nowrap; }
+.condition-expr { font-family: monospace; font-size: 12px; color: var(--fg-muted); }
 </style>

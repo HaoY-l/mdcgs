@@ -9,7 +9,7 @@
       <el-button size="small" @click="loadAll" :loading="loading">刷新</el-button>
     </div>
 
-    <div v-if="!task && !loading" style="text-align:center;padding:80px 0;color:#999">
+    <div v-if="!task && !loading" style="text-align:center;padding:80px 0;color:var(--fg-placeholder)">
       <el-empty description="任务不存在或已被删除" />
     </div>
     <template v-else>
@@ -81,7 +81,7 @@
             <div class="tab-toolbar">
               <el-input v-model="fileKeyword" placeholder="搜索文件名" clearable size="small" style="width: 140px; margin-right: 8px" @input="handleFileSearch" />
             </div>
-            <el-table :data="filteredFiles" stripe style="width: 100%" v-loading="filesLoading" max-height="500" :header-cell-style="{ background: '#f5f7fa', color: '#606266' }">
+            <el-table :data="filteredFiles" stripe style="width: 100%" v-loading="filesLoading" max-height="500" :header-cell-style="{ background: 'var(--bg-canvas)', color: 'var(--fg-muted)' }">
               <el-table-column prop="file_name" label="文件名" min-width="0" flex="2" show-overflow-tooltip />
               <el-table-column prop="file_ext" label="类型" min-width="0" flex="1" align="center">
                 <template #default="{ row }">
@@ -91,7 +91,7 @@
               <el-table-column label="分级" min-width="0" flex="1" align="center">
                 <template #default="{ row }">
                   <el-tag v-if="row.level_code" size="small" effect="plain">{{ row.level_code }}</el-tag>
-                  <span v-else style="color:#999">-</span>
+                  <span v-else style="color:var(--fg-placeholder)">-</span>
                 </template>
               </el-table-column>
               <el-table-column label="是否敏感" min-width="0" flex="1" align="center">
@@ -102,7 +102,7 @@
               <el-table-column prop="total_blocks" label="内容块数" min-width="0" flex="1" align="center" />
               <el-table-column label="敏感块数" min-width="0" flex="1" align="center">
                 <template #default="{ row }">
-                  <span :style="{ color: row.sensitive_blocks > 0 ? '#f56c6c' : '' }">{{ row.sensitive_blocks || 0 }}</span>
+                  <span :style="{ color: row.sensitive_blocks > 0 ? 'var(--danger-text)' : '' }">{{ row.sensitive_blocks || 0 }}</span>
                 </template>
               </el-table-column>
               <el-table-column label="敏感率" min-width="0" flex="1" align="center">
@@ -147,7 +147,7 @@
                 <el-option v-for="l in levelOptions" :key="l.level_code" :label="l.level_code" :value="l.level_code" />
               </el-select>
             </div>
-            <el-table :data="blocks" stripe style="width: 100%" v-loading="blocksLoading" max-height="500" :header-cell-style="{ background: '#f5f7fa', color: '#606266' }" @selection-change="handleBlockSelectionChange">
+            <el-table :data="blocks" stripe style="width: 100%" v-loading="blocksLoading" max-height="500" :header-cell-style="{ background: 'var(--bg-canvas)', color: 'var(--fg-muted)' }" @selection-change="handleBlockSelectionChange">
               <el-table-column type="selection" width="45" fixed />
               <el-table-column type="index" label="序号" width="60" :index="blockIndexOffset" fixed />
               <el-table-column label="路径" min-width="160" fixed show-overflow-tooltip>
@@ -170,7 +170,7 @@
                     :title="(row.is_confirmed || row.is_changed) ? '已确认或变更' : '双击确认'"
                     @dblclick.stop="!(row.is_confirmed || row.is_changed) && handleSystemConfirm(row)"
                   >{{ row.sensitive_type }}</span>
-                  <span v-else style="color:#999">-</span>
+                  <span v-else style="color:var(--fg-placeholder)">-</span>
                 </template>
               </el-table-column>
               <el-table-column label="AI分类" min-width="100" show-overflow-tooltip>
@@ -181,7 +181,7 @@
                     :title="(row.is_confirmed || row.is_changed) ? '已确认或变更' : '双击确认'"
                     @dblclick.stop="!(row.is_confirmed || row.is_changed) && handleAiConfirm(row)"
                   >{{ parseAiCategory(row.ai_category) }}</span>
-                  <span v-else style="color: #c0c4cc">-</span>
+                  <span v-else style="color: var(--fg-disabled)">-</span>
                 </template>
               </el-table-column>
               <el-table-column label="人工确认" min-width="100" show-overflow-tooltip>
@@ -198,7 +198,7 @@
               <el-table-column label="分级" min-width="70" align="center">
                 <template #default="{ row }">
                   <el-tag v-if="row.level_code_manual || row.level_code" size="small" effect="plain">{{ row.level_code_manual || row.level_code }}</el-tag>
-                  <span v-else style="color: #999">-</span>
+                  <span v-else style="color: var(--fg-placeholder)">-</span>
                 </template>
               </el-table-column>
               <el-table-column label="是否敏感" min-width="80" align="center">
@@ -264,19 +264,19 @@
           <el-tab-pane label="统计信息" name="statistics">
             <div v-loading="statsLoading" style="min-height: 200px">
               <div class="stats-summary">
-                <div class="stats-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%)">
+                <div class="stats-card" style="background: linear-gradient(135deg, var(--accent-solid) 0%, var(--accent-bright) 100%)">
                   <div class="stats-card-title">内容块总数</div>
                   <div class="stats-card-value">{{ stats.total_blocks }}</div>
                 </div>
-                <div class="stats-card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%)">
+                <div class="stats-card" style="background: linear-gradient(135deg, var(--chart-4) 0%, var(--danger-solid) 100%)">
                   <div class="stats-card-title">已分类</div>
                   <div class="stats-card-value">{{ stats.classified_blocks }}</div>
                 </div>
-                <div class="stats-card" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)">
+                <div class="stats-card" style="background: linear-gradient(135deg, var(--chart-6) 0%, var(--accent-bright) 100%)">
                   <div class="stats-card-title">敏感块</div>
                   <div class="stats-card-value">{{ stats.sensitive_blocks }}</div>
                 </div>
-                <div class="stats-card" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)">
+                <div class="stats-card" style="background: linear-gradient(135deg, var(--success-solid) 0%, var(--chart-8) 100%)">
                   <div class="stats-card-title">敏感占比</div>
                   <div class="stats-card-value">{{ stats.sensitive_ratio }}%</div>
                 </div>
@@ -322,7 +322,7 @@
               <div class="tab-toolbar">
                 <el-button size="small" @click="loadLogs">刷新</el-button>
               </div>
-              <el-table v-if="taskLogs.length > 0" :data="taskLogs" stripe style="width: 100%" max-height="500" :header-cell-style="{ background: '#f5f7fa', color: '#606266' }">
+              <el-table v-if="taskLogs.length > 0" :data="taskLogs" stripe style="width: 100%" max-height="500" :header-cell-style="{ background: 'var(--bg-canvas)', color: 'var(--fg-muted)' }">
                 <el-table-column label="时间" width="180">
                   <template #default="{ row }">{{ row.time ? new Date(row.time).toLocaleString('zh-CN', { hour12: false }) : '-' }}</template>
                 </el-table-column>
@@ -355,7 +355,7 @@
               <el-radio label="system">
                 <span style="font-weight: 500">系统分类</span>
               </el-radio>
-              <div style="margin-left: 24px; margin-top: 4px; color: #606266">
+              <div style="margin-left: 24px; margin-top: 4px; color: var(--fg-muted)">
                 <span>敏感类型：{{ confirmDialogRow.sensitive_type || '-' }}</span>
                 <span style="margin-left: 16px">级别：{{ confirmDialogRow.level_code || '-' }}</span>
               </div>
@@ -364,7 +364,7 @@
               <el-radio label="ai">
                 <span style="font-weight: 500">AI分类</span>
               </el-radio>
-              <div style="margin-left: 24px; margin-top: 4px; color: #606266">
+              <div style="margin-left: 24px; margin-top: 4px; color: var(--fg-muted)">
                 <span>{{ parseAiCategory(confirmDialogRow.ai_category) }}</span>
               </div>
             </el-card>
@@ -1107,7 +1107,7 @@ onUnmounted(() => { stopPolling() })
 }
 
 .block-path {
-  color: #409eff;
+  color: var(--accent-text);
   cursor: default;
   font-family: monospace;
   font-size: 12px;
@@ -1136,7 +1136,7 @@ onUnmounted(() => { stopPolling() })
 .stats-card {
   padding: 20px;
   border-radius: 8px;
-  color: #fff;
+  color: var(--fg-inverse);
   text-align: center;
 }
 
@@ -1159,7 +1159,7 @@ onUnmounted(() => { stopPolling() })
 }
 
 .chart-card {
-  border: 1px solid var(--el-border-color-light, #e4e7ed);
+  border: 1px solid var(--el-border-color-light, var(--border-default));
   border-radius: 8px;
   overflow: hidden;
 }
@@ -1169,7 +1169,7 @@ onUnmounted(() => { stopPolling() })
   padding: 12px 16px;
   font-size: 14px;
   font-weight: 600;
-  border-bottom: 1px solid var(--el-border-color-light, #e4e7ed);
+  border-bottom: 1px solid var(--el-border-color-light, var(--border-default));
 }
 
 .chart-body {
@@ -1187,10 +1187,10 @@ onUnmounted(() => { stopPolling() })
 }
 .bar-label { width: 60px; font-size: 13px; text-align: right; flex-shrink: 0; }
 .bar-label-type { width: 80px; }
-.bar-track { flex: 1; height: 20px; background: #f0f0f0; border-radius: 4px; overflow: hidden; }
-.bar-fill { height: 100%; background: #409eff; border-radius: 4px; transition: width 0.3s; min-width: 2px; }
-.bar-fill-type { background: #67c23a; }
-.bar-count { width: 40px; font-size: 12px; color: #606266; flex-shrink: 0; }
+.bar-track { flex: 1; height: 20px; background: var(--bg-surface-sunken); border-radius: 4px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--accent-solid); border-radius: 4px; transition: width 0.3s; min-width: 2px; }
+.bar-fill-type { background: var(--success-solid); }
+.bar-count { width: 40px; font-size: 12px; color: var(--fg-muted); flex-shrink: 0; }
 
 /* 双击确认样式 */
 .dblclick-confirm {
@@ -1198,20 +1198,20 @@ onUnmounted(() => { stopPolling() })
   padding: 2px 8px;
   border-radius: 4px;
   font-size: 12px;
-  background: #ecf5ff;
-  color: #409eff;
-  transition: all 0.15s;
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  transition: color, background-color, border-color, box-shadow, transform, opacity 0.15s;
   display: inline-block;
 }
 .dblclick-confirm:hover {
-  background: #d9ecff;
-  border-color: #409eff;
+  background: var(--accent-subtle-hover);
+  border-color: var(--accent-solid);
 }
 .dblclick-confirm.is-locked {
   cursor: not-allowed;
   opacity: 0.6;
-  background: #f5f5f5;
-  color: #909399;
+  background: var(--bg-surface-sunken);
+  color: var(--info-text);
 }
 
 /* 批量操作栏 */

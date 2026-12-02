@@ -93,5 +93,5 @@ function handleCreate() {
 </script>
 
 <style scoped>
-.task-tabs { background: #fff; }
+.task-tabs { background: var(--bg-surface); }
 </style>

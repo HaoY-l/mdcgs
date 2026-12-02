@@ -31,10 +31,10 @@ defineEmits<{
 }
 
 .empty-state--error {
-  --el-empty-description-color: var(--color-danger-500);
+  --el-empty-description-color: var(--danger-solid);
 }
 
 .empty-state--error p {
-  color: var(--color-danger-600);
+  color: var(--danger-text);
 }
 </style>

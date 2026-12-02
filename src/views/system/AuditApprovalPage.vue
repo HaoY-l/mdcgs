@@ -545,7 +545,7 @@ onMounted(() => {
 
 .change-detail-text {
   padding: 12px;
-  background: #fafafa;
+  background: var(--bg-canvas);
   border-radius: 4px;
 }
 

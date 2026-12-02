@@ -53,7 +53,7 @@
       </el-table-column>
       <el-table-column label="进度" width="80">
         <template #default="{ row }">
-          <span :style="{ color: row.status === 'completed' ? '#67c23a' : row.status === 'failed' ? '#f56c6c' : '' }">
+          <span :style="{ color: row.status === 'completed' ? 'var(--success-text)' : row.status === 'failed' ? 'var(--danger-text)' : '' }">
             {{ row.progress || 0 }}%
           </span>
         </template>

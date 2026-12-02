@@ -26,8 +26,8 @@ body {
   font-family: var(--font-family);
   font-size: var(--font-size-14);
   line-height: var(--line-height-normal);
-  color: var(--color-text-primary);
-  background-color: var(--color-surface-subtle);
+  color: var(--fg-default);
+  background-color: var(--bg-canvas);
   min-height: 100vh;
 }
 
@@ -46,38 +46,38 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-border-hover);
+  background: var(--border-strong);
   border-radius: var(--radius-full);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-tertiary);
+  background: var(--fg-subtle);
 }
 
 /* ─── Selection ─── */
 ::selection {
-  background: var(--color-primary-200);
-  color: var(--color-primary-900);
+  background: var(--accent-subtle-hover);
+  color: var(--accent-solid-active);
 }
 
 /* ─── Focus ─── */
 :focus-visible {
-  outline: 2px solid var(--color-primary-400);
+  outline: 2px solid var(--border-focus);
   outline-offset: 2px;
 }
 
 /* ─── Text Utilities ─── */
-.text-primary { color: var(--color-text-primary); }
-.text-secondary { color: var(--color-text-secondary); }
-.text-tertiary { color: var(--color-text-tertiary); }
-.text-disabled { color: var(--color-text-disabled); }
-.text-link { color: var(--color-text-link); cursor: pointer; }
-.text-link:hover { color: var(--color-text-link-hover); }
+.text-primary { color: var(--fg-default); }
+.text-secondary { color: var(--fg-muted); }
+.text-tertiary { color: var(--fg-subtle); }
+.text-disabled { color: var(--fg-disabled); }
+.text-link { color: var(--fg-link); cursor: pointer; }
+.text-link:hover { color: var(--fg-link-hover); }
 
-.text-success { color: var(--color-success-500); }
-.text-warning { color: var(--color-warning-500); }
-.text-danger { color: var(--color-danger-500); }
-.text-info { color: var(--color-info-500); }
+.text-success { color: var(--success-text); }
+.text-warning { color: var(--warning-text); }
+.text-danger { color: var(--danger-text); }
+.text-info { color: var(--info-text); }
 
 /* ─── Font Weight Utilities ─── */
 .font-400 { font-weight: var(--font-weight-400); }
@@ -143,7 +143,8 @@ body {
 
 .fade-slide-enter-active,
 .fade-slide-leave-active {
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+              transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .fade-slide-enter-from {
   opacity: 0;
@@ -156,7 +157,9 @@ body {
 
 .slide-up-enter-active,
 .slide-up-leave-active {
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: max-height 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+              transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   overflow: hidden;
 }
 .slide-up-enter-from,
@@ -178,7 +181,7 @@ body {
 }
 
 .skeleton {
-  background: linear-gradient(90deg, var(--color-surface-muted) 25%, var(--color-surface-subtle) 50%, var(--color-surface-muted) 75%);
+  background: linear-gradient(90deg, var(--bg-surface-sunken) 25%, var(--bg-canvas) 50%, var(--bg-surface-sunken) 75%);
   background-size: 200% 100%;
   animation: skeleton-pulse 1.5s ease-in-out infinite;
   border-radius: var(--radius-sm);
@@ -211,13 +214,13 @@ body {
 .page-header h2 {
   font-size: var(--font-size-20);
   font-weight: var(--font-weight-600);
-  color: var(--color-text-primary);
+  color: var(--fg-default);
   margin: 0;
 }
 
 .page-desc {
   font-size: var(--font-size-14);
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
   margin: var(--spacing-4) 0 0;
 }
 
@@ -227,10 +230,11 @@ body {
 
 /* ─── Common Component Classes ─── */
 .card {
-  background: var(--color-surface-white);
-  border: 1px solid var(--color-border-default);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-card);
-  transition: all var(--transition-base);
+  box-shadow: var(--shadow-card);
+  transition: color, background-color, border-color, box-shadow, transform, opacity var(--transition-base);
   position: relative;
 }
 
@@ -241,7 +245,7 @@ body {
   left: 0;
   right: 0;
   height: 2px;
-  background: linear-gradient(90deg, transparent, var(--color-primary-300), transparent);
+  background: linear-gradient(90deg, transparent, var(--accent-solid), transparent);
   opacity: 0;
   transition: opacity var(--transition-base);
   border-radius: var(--radius-card) var(--radius-card) 0 0;
@@ -249,7 +253,7 @@ body {
 
 .card:hover {
   box-shadow: var(--shadow-card-hover);
-  border-color: var(--color-primary-200);
+  border-color: var(--accent-border);
 }
 
 .card:hover::before {
@@ -271,7 +275,7 @@ body {
   inset: -1px;
   border-radius: inherit;
   padding: 1px;
-  background: linear-gradient(135deg, var(--color-primary-300), transparent 50%, var(--color-primary-300));
+  background: linear-gradient(135deg, var(--accent-border), transparent 50%, var(--accent-border));
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
@@ -316,7 +320,7 @@ body {
 
 /* ─── Gradient Text (for special headings) ─── */
 .gradient-text {
-  background: linear-gradient(135deg, var(--color-primary-600), var(--color-primary-400));
+  background: linear-gradient(135deg, var(--accent-solid), var(--accent-solid-hover));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -327,9 +331,9 @@ code {
   font-family: var(--font-family-mono);
   font-size: 0.9em;
   padding: 2px 6px;
-  background: var(--color-surface-muted);
+  background: var(--bg-surface-sunken);
   border-radius: var(--radius-sm);
-  color: var(--color-danger-600);
+  color: var(--danger-text);
 }
 
 /* ─── Preserve Element Plus transition for table row selection ─── */

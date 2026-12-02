@@ -7,7 +7,7 @@
         <el-table-column label="颜色" min-width="76">
           <template #default="{ row }">
             <el-color-picker v-if="row.editing" v-model="row.edit_color" size="small" />
-            <div v-else class="color-dot" :style="{ background: row.color || '#909399' }" />
+            <div v-else class="color-dot" :style="{ background: row.color || CHART_TEXT.subtle() }" />
           </template>
         </el-table-column>
         <el-table-column label="是否敏感" min-width="86" align="center">
@@ -79,6 +79,7 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getLevels, updateLevel, deleteLevel } from '@/api/classification'
+import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT } from '@/utils/chart-palette'
 
 const loading = ref(false)
 const levels = ref<any[]>([])
@@ -190,7 +191,7 @@ onMounted(fetchLevels)
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  color: #4e5969;
+  color: var(--fg-muted);
   font-size: 13px;
 }
 </style>

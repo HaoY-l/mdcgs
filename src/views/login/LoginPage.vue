@@ -17,7 +17,7 @@
           <img v-if="customLogoUrl" :src="customLogoUrl" class="brand-logo-img" />
           <svg v-else width="72" height="72" viewBox="0 0 72 72" fill="none">
             <rect width="72" height="72" rx="18" fill="var(--color-primary-500)"/>
-            <path d="M20 24l16-10 16 10v24l-16 10-16-10V24z" fill="#fff" opacity="0.9"/>
+            <path d="M20 24l16-10 16 10v24l-16 10-16-10V24z" fill="var(--fg-login-heading)" opacity="0.9"/>
             <circle cx="36" cy="36" r="8" fill="var(--color-primary-500)"/>
           </svg>
         </div>
@@ -86,7 +86,7 @@
         >
           <template #default>
             <div>机器码: {{ licenseInfo.machine_code }}</div>
-            <div style="color: #909399; font-size: 12px; margin-top: 4px;">请输入授权码进行激活</div>
+            <div style="color: var(--fg-login-muted); font-size: 12px; margin-top: 4px;">请输入授权码进行激活</div>
           </template>
         </el-alert>
 
@@ -290,8 +290,8 @@ async function handleDeactivateLicense() {
 
 /* LOGO 专用呼吸动画：只动阴影，不动 transform（glow-pulse 带 translate(-50%,-50%) 会让图片偏移） */
 @keyframes logo-glow {
-  0%, 100% { filter: drop-shadow(0 4px 18px rgba(6, 182, 212, 0.35)); }
-  50% { filter: drop-shadow(0 4px 26px rgba(6, 182, 212, 0.65)); }
+  0%, 100% { box-shadow: var(--shadow-login-logo); }
+  50% { box-shadow: var(--shadow-login-logo-strong); }
 }
 
 @keyframes glow-secondary {
@@ -315,8 +315,8 @@ async function handleDeactivateLicense() {
 }
 
 @keyframes border-glow {
-  0%, 100% { border-color: rgba(6, 182, 212, 0.2); }
-  50% { border-color: rgba(6, 182, 212, 0.5); }
+  0%, 100% { border-color: var(--border-login-card); }
+  50% { border-color: var(--glow-login-border); }
 }
 
 @keyframes shimmer {
@@ -330,7 +330,7 @@ async function handleDeactivateLicense() {
   align-items: center;
   justify-content: center;
   min-height: 100vh;
-  background: #0f172a;
+  background: var(--bg-login-canvas);
   position: relative;
   overflow: hidden;
 }
@@ -341,8 +341,8 @@ async function handleDeactivateLicense() {
 .bg-grid {
   position: absolute; inset: 0;
   background-image:
-    linear-gradient(rgba(6, 182, 212, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(6, 182, 212, 0.05) 1px, transparent 1px);
+    linear-gradient(var(--glow-login-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--glow-login-grid) 1px, transparent 1px);
   background-size: 40px 40px;
   animation: grid-move 20s linear infinite;
 }
@@ -352,7 +352,7 @@ async function handleDeactivateLicense() {
   top: 50%; left: 50%;
   transform: translate(-50%, -50%);
   width: 600px; height: 600px;
-  background: radial-gradient(circle, rgba(6, 182, 212, 0.15) 0%, transparent 70%);
+  background: radial-gradient(circle, var(--glow-login-orb) 0%, transparent 70%);
   animation: glow-pulse 4s ease-in-out infinite;
   pointer-events: none;
 }
@@ -361,7 +361,7 @@ async function handleDeactivateLicense() {
   position: absolute;
   top: 20%; left: 80%;
   width: 300px; height: 300px;
-  background: radial-gradient(circle, rgba(6, 182, 212, 0.08) 0%, transparent 70%);
+  background: radial-gradient(circle, var(--glow-login-orb-2) 0%, transparent 70%);
   animation: glow-secondary 6s ease-in-out infinite;
   pointer-events: none;
 }
@@ -370,7 +370,7 @@ async function handleDeactivateLicense() {
   position: absolute;
   bottom: 30%; left: 10%;
   width: 250px; height: 250px;
-  background: radial-gradient(circle, rgba(37, 99, 235, 0.08) 0%, transparent 70%);
+  background: radial-gradient(circle, var(--glow-login-orb-3) 0%, transparent 70%);
   animation: glow-secondary 8s ease-in-out infinite reverse;
   pointer-events: none;
 }
@@ -380,7 +380,7 @@ async function handleDeactivateLicense() {
   position: absolute;
   width: 4px;
   height: 4px;
-  background: rgba(6, 182, 212, 0.4);
+  background: var(--glow-login-particle);
   border-radius: 50%;
   pointer-events: none;
 }
@@ -426,7 +426,7 @@ async function handleDeactivateLicense() {
 }
 .brand-title {
   font-size: 36px; font-weight: 700;
-  background: linear-gradient(135deg, #fff 0%, #67e8f9 50%, #fff 100%);
+  background: linear-gradient(135deg, var(--fg-login-heading) 0%, var(--color-primary-300) 50%, var(--fg-login-heading) 100%);
   background-size: 200% 100%;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -437,7 +437,7 @@ async function handleDeactivateLicense() {
 }
 .brand-desc {
   font-size: 16px;
-  color: #94a3b8;
+  color: var(--fg-login-muted);
   margin: 0;
   letter-spacing: 0.1em;
 }
@@ -451,10 +451,10 @@ async function handleDeactivateLicense() {
 .login-card {
   width: 400px;
   padding: 40px;
-  background: rgba(30, 41, 59, 0.8);
+  background: var(--bg-login-card);
   backdrop-filter: blur(12px);
   border-radius: 16px;
-  border: 1px solid rgba(6, 182, 212, 0.2);
+  border: 1px solid var(--border-login-card);
   animation: card-enter 0.6s ease-out, border-glow 3s ease-in-out infinite;
   position: relative;
   overflow: hidden;
@@ -467,46 +467,46 @@ async function handleDeactivateLicense() {
   left: -100%;
   width: 100%;
   height: 2px;
-  background: linear-gradient(90deg, transparent, rgba(6, 182, 212, 0.8), transparent);
+  background: linear-gradient(90deg, transparent, var(--glow-login-shimmer), transparent);
   animation: shimmer 2s linear infinite;
 }
 
 .login-title {
   font-size: 22px; font-weight: 700;
-  color: #fff;
+  color: var(--fg-login-heading);
   margin: 0 0 4px;
 }
 .login-subtitle {
-  font-size: 14px; color: #94a3b8;
+  font-size: 14px; color: var(--fg-login-muted);
   margin: 0 0 28px;
 }
 .login-form { margin-bottom: 8px; }
 .login-options { display: flex; align-items: center; }
 .input-label {
   font-size: 13px; font-weight: 500;
-  color: #67e8f9; margin-bottom: 6px;
+  color: var(--color-primary-300); margin-bottom: 6px;
   transition: color var(--transition-fast);
 }
 .login-form:focus-within .input-label {
-  color: #22d3ee;
+  color: var(--color-primary-400);
 }
 :deep(.el-input__wrapper) {
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid rgba(255,255,255,0.1);
+  background: var(--bg-login-input);
+  border: 1px solid var(--border-login-input);
   box-shadow: none; border-radius: 8px;
   transition: all var(--transition-fast);
 }
-:deep(.el-input__wrapper:hover) { border-color: rgba(6, 182, 212, 0.4); }
+:deep(.el-input__wrapper:hover) { border-color: var(--border-login-input-hover); }
 :deep(.el-input__wrapper.is-focus) {
-  border-color: #06b6d4;
-  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.15), 0 0 20px rgba(6, 182, 212, 0.1);
+  border-color: var(--color-primary-500);
+  box-shadow: var(--shadow-login-focus);
 }
-:deep(.el-input__inner) { color: #e2e8f0; height: 44px; font-size: 15px; }
-:deep(.el-input__inner::placeholder) { color: #475569; }
+:deep(.el-input__inner) { color: var(--fg-login-primary); height: 44px; font-size: 15px; }
+:deep(.el-input__inner::placeholder) { color: var(--color-info-600); }
 .login-btn {
   width: 100%; height: 44px; font-size: 15px;
   font-weight: 600; border-radius: 8px; margin-top: 8px;
-  background: linear-gradient(135deg, #0891b2 0%, #06b6d4 100%);
+  background: linear-gradient(135deg, var(--color-primary-600) 0%, var(--color-primary-500) 100%);
   border: none;
   position: relative;
   overflow: hidden;
@@ -517,7 +517,7 @@ async function handleDeactivateLicense() {
   position: absolute;
   top: 0; left: -100%;
   width: 100%; height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
   transition: left 0.5s;
 }
 .login-btn:hover::before {
@@ -525,7 +525,7 @@ async function handleDeactivateLicense() {
 }
 .login-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 20px rgba(6, 182, 212, 0.4);
+  box-shadow: var(--shadow-login-btn);
 }
 .login-btn:active {
   transform: translateY(0);
@@ -537,24 +537,24 @@ async function handleDeactivateLicense() {
 }
 :deep(.el-link) {
   font-size: 13px;
-  color: #06b6d4;
-  transition: all var(--transition-fast);
+  color: var(--color-primary-500);
+  transition: color var(--transition-fast);
 }
 :deep(.el-link:hover) {
-  color: #22d3ee;
+  color: var(--color-primary-400);
 }
 :deep(.el-divider--vertical) {
-  border-color: #334155;
+  border-color: var(--border-login-divider);
 }
 :deep(.el-checkbox__label) {
-  color: #94a3b8;
+  color: var(--fg-login-muted);
 }
 :deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
-  background-color: #06b6d4;
-  border-color: #06b6d4;
+  background-color: var(--color-primary-500);
+  border-color: var(--color-primary-500);
 }
 :deep(.el-alert--error) {
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: var(--bg-login-alert);
+  border: 1px solid var(--border-login-alert);
 }
 </style>

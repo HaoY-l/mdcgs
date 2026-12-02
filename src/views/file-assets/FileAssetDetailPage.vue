@@ -69,10 +69,10 @@
           <span class="section-title">
             <el-icon><Files /></el-icon>
             {{ currentFile.file_name }} 的内容块
-            <span v-if="currentFile.block_count > 0" style="font-weight: normal; font-size: 12px; color: #909399">（共 {{ currentFile.block_count }} 块）</span>
+            <span v-if="currentFile.block_count > 0" style="font-weight: normal; font-size: 12px; color: var(--info-text)">（共 {{ currentFile.block_count }} 块）</span>
           </span>
         </template>
-        <div v-if="currentFile.block_count === 0" style="padding: 32px; text-align: center; color: #909399">
+        <div v-if="currentFile.block_count === 0" style="padding: 32px; text-align: center; color: var(--info-text)">
           该文件尚未解析或无内容块
         </div>
         <template v-else>
@@ -89,7 +89,7 @@
             </el-table-column>
             <el-table-column prop="path" label="路径" min-width="180" show-overflow-tooltip>
               <template #default="{ row }">
-                <span style="font-family: monospace; font-size: 12px; color: #409eff">{{ row.path }}</span>
+                <span style="font-family: monospace; font-size: 12px; color: var(--accent-text)">{{ row.path }}</span>
               </template>
             </el-table-column>
             <el-table-column prop="content" label="内容预览" min-width="300" show-overflow-tooltip>
@@ -392,8 +392,8 @@ onMounted(loadDetail)
 .section { margin-bottom: 16px; }
 .section-title { font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
 .block-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-:deep(.active-row) { background: #ecf5ff !important; }
-:deep(.active-row > td) { background: #ecf5ff !important; }
+:deep(.active-row) { background: var(--accent-subtle) !important; }
+:deep(.active-row > td) { background: var(--accent-subtle) !important; }
 .pagination-wrapper { display: flex; justify-content: flex-end; margin-top: 12px; }
 .upload-actions { display: flex; align-items: flex-start; gap: 12px; }
 .upload-block { flex: 1; }

@@ -3,6 +3,11 @@
  */
 import { ref, computed } from 'vue'
 import { getLevels } from '@/api/classification'
+import { adaptColorForTheme } from '@/utils/color'
+import {
+  levelColor as resolveLevelColor,
+  levelTextColor as resolveLevelTextColor,
+} from '@/utils/level-colors'
 
 export interface Level {
   id: number
@@ -17,19 +22,32 @@ export interface Level {
   sort_order: number
 }
 
-const levels = ref<Level[]>([])
+export const levels = ref<Level[]>([])
 const levelsLoading = ref(false)
 const levelsLoaded = ref(false)
 
-// 颜色映射缓存（从 API 获取后构建）
-const levelColorMap = ref<Record<string, string>>({})
+// 颜色映射缓存（从 API 获取后构建）—— 存的是数据库原始色值
+export const levelColorMap = ref<Record<string, string>>({})
 // 敏感级别映射
 const sensitiveLevelCodes = ref<Set<string>>(new Set())
 
+// 进行中的加载请求（用于并发去重）
+let levelsPromise: Promise<void> | null = null
+
 /**
  * 加载分级数据（从 API）
+ * 并发调用共享同一个 Promise，避免模块自动加载与页面加载重复请求
  */
-export async function loadLevels() {
+export function loadLevels(force = false): Promise<void> {
+  if (!force && levelsLoaded.value) return Promise.resolve()
+  if (levelsPromise) return levelsPromise
+  levelsPromise = doLoadLevels().finally(() => {
+    levelsPromise = null
+  })
+  return levelsPromise
+}
+
+async function doLoadLevels() {
   if (levelsLoading.value) return
   levelsLoading.value = true
   try {
@@ -53,10 +71,10 @@ export async function loadLevels() {
     console.error('Failed to load levels:', e)
     // 失败时使用默认颜色
     levelColorMap.value = {
-      'L0': '#909399',
-      'L1': '#52C41A',
-      'L2': '#FF7A00',
-      'L3': '#FF4D4F',
+      'L0': '#C7D2FE',
+      'L1': '#818CF8',
+      'L2': '#4F46E5',
+      'L3': '#312E81',
       'L4': '#92D050',
       'L5': '#00B0F0',
       'L6': '#A6A6A6',
@@ -70,10 +88,21 @@ export async function loadLevels() {
 }
 
 /**
- * 获取级别颜色
+ * 获取级别底色（徽章背景）。
+ * data_level.color 存的是浅色底，明暗主题下都可读，无需再适配。
  */
 export function getLevelColor(levelCode: string): string {
-  return levelColorMap.value[levelCode] || '#909399'
+  // 真值 = 数据库 data_level.color（可在「数据分级」页配置）
+  return resolveLevelColor(levelCode, levelColorMap.value[levelCode])
+}
+
+/**
+ * 获取级别文字色（徽章前景）。
+ * 与浅底底色配套，保证 ≥4.5:1。
+ */
+export function getLevelTextColor(levelCode: string): string {
+  // 文字色由实际底色自动计算对比色，任何自定义底色都可读
+  return resolveLevelTextColor(levelCode, levelColorMap.value[levelCode])
 }
 
 /**

@@ -15,11 +15,11 @@
       <div class="stat-cards">
         <!-- 资产总数 -->
         <div class="stat-card">
-          <div class="stat-card-icon" style="background: #e3f2fd">
+          <div class="stat-card-icon" style="background: var(--accent-subtle)">
             <span>📦</span>
           </div>
           <div class="stat-card-body">
-            <div class="stat-value" style="color: #1976d2">{{ statistics.total_assets ?? '-' }}</div>
+            <div class="stat-value" style="color: var(--accent-text)">{{ statistics.total_assets ?? '-' }}</div>
             <div class="stat-label">资产总数</div>
             <div class="stat-sub">
               <span>任务中 {{ statistics.assets_in_tasks ?? 0 }} 个资产</span>
@@ -31,11 +31,11 @@
 
         <!-- 文件总数 -->
         <div class="stat-card">
-          <div class="stat-card-icon" style="background: #e8f5e9">
+          <div class="stat-card-icon" style="background: var(--success-subtle)">
             <span>📄</span>
           </div>
           <div class="stat-card-body">
-            <div class="stat-value" style="color: #388e3c">{{ statistics.total_files ?? '-' }}</div>
+            <div class="stat-value" style="color: var(--success-text)">{{ statistics.total_files ?? '-' }}</div>
             <div class="stat-label">文件总数</div>
             <div class="stat-sub">
               <span>任务中敏感 {{ statistics.sensitive_files ?? 0 }} 个</span>
@@ -47,11 +47,11 @@
 
         <!-- 内容块数量 -->
         <div class="stat-card">
-          <div class="stat-card-icon" style="background: #fff3e0">
+          <div class="stat-card-icon" style="background: var(--warning-subtle)">
             <span>🧱</span>
           </div>
           <div class="stat-card-body">
-            <div class="stat-value" style="color: #f57c00">{{ statistics.total_blocks ?? '-' }}</div>
+            <div class="stat-value" style="color: var(--warning-text)">{{ statistics.total_blocks ?? '-' }}</div>
             <div class="stat-label">内容块数量</div>
             <div class="stat-sub">
               <span>敏感内容块 {{ statistics.sensitive_blocks ?? 0 }}</span>
@@ -61,11 +61,11 @@
 
         <!-- 敏感分类数量 -->
         <div class="stat-card">
-          <div class="stat-card-icon" style="background: #fce4ec">
+          <div class="stat-card-icon" style="background: var(--danger-subtle)">
             <span>⚠️</span>
           </div>
           <div class="stat-card-body">
-            <div class="stat-value" style="color: #c62828">{{ statistics.sensitive_categories_count ?? '-' }}</div>
+            <div class="stat-value" style="color: var(--danger-text)">{{ statistics.sensitive_categories_count ?? '-' }}</div>
             <div class="stat-label">敏感分类数量</div>
             <div class="stat-sub">
               <span>敏感类型 {{ statistics.sensitive_categories_count ?? 0 }} 种</span>
@@ -162,6 +162,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getFileDashboardStatistics, getFileDashboardFiles, getFileDirectoryOptions } from '@/api/overview'
+import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT } from '@/utils/chart-palette'
 
 // 状态
 const pageLoading = ref(false)
@@ -327,7 +328,7 @@ onMounted(async () => {
 
 .page-desc {
   margin: 0;
-  color: #909399;
+  color: var(--info-text);
   font-size: 13px;
 }
 
@@ -354,7 +355,7 @@ onMounted(async () => {
   align-items: center;
   gap: 12px;
   padding: 16px;
-  background: #fff;
+  background: var(--bg-surface);
   border-radius: 8px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }
@@ -381,19 +382,19 @@ onMounted(async () => {
 
 .stat-label {
   font-size: 13px;
-  color: #909399;
+  color: var(--info-text);
   margin-top: 2px;
 }
 
 .stat-sub {
   font-size: 11px;
-  color: #c0c4cc;
+  color: var(--fg-disabled);
   margin-top: 4px;
 }
 
 .stat-sub .split {
   margin: 0 6px;
-  color: #dcdfe6;
+  color: CHART_BORDER.default();
 }
 
 /* 筛选栏 */
@@ -402,38 +403,38 @@ onMounted(async () => {
   gap: 10px;
   align-items: center;
   padding: 12px 16px;
-  background: #fff;
+  background: var(--bg-surface);
   border-radius: 8px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }
 
 /* 表格 */
 .table-container {
-  background: #fff;
+  background: var(--bg-surface);
   border-radius: 8px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
   padding: 16px;
 }
 
 .sensitive-count {
-  color: #c62828;
+  color: var(--danger-text);
   font-weight: 600;
 }
 
 .aggregation-text {
   font-size: 12px;
-  color: #606266;
+  color: var(--fg-muted);
 }
 
 /* 展开内容 */
 .expand-content {
   padding: 12px 20px;
-  background: #f5f7fa;
+  background: var(--bg-canvas);
 }
 
 .expand-empty {
   padding: 12px 20px;
-  color: #909399;
+  color: var(--info-text);
   font-size: 13px;
 }
 
@@ -441,8 +442,8 @@ onMounted(async () => {
   display: inline-block;
   padding: 2px 8px;
   margin: 2px 4px;
-  background: #fff;
-  border: 1px solid #dcdfe6;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
   border-radius: 4px;
   font-size: 12px;
 }

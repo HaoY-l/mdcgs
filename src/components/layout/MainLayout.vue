@@ -1,7 +1,7 @@
 <template>
   <div class="app-shell">
     <!-- Top Navigation Bar -->
-    <header class="app-header">
+    <header class="app-header on-dark">
       <div class="header-left">
         <button
           class="sidebar-toggle"
@@ -21,9 +21,9 @@
           <div class="brand-icon">
             <img v-if="customLogoUrl" :src="customLogoUrl" class="brand-logo-img" />
             <svg v-else width="36" height="36" viewBox="0 0 36 36" fill="none">
-              <rect width="36" height="36" rx="9" fill="var(--color-primary-500)" />
-              <path d="M10 12l8-5 8 5v11l-8 5-8-5V12z" fill="#fff" opacity="0.92" />
-              <circle cx="18" cy="18" r="3.5" fill="var(--color-primary-500)" />
+              <rect width="36" height="36" rx="9" fill="var(--accent-solid)" />
+              <path d="M10 12l8-5 8 5v11l-8 5-8-5V12z" fill="var(--fg-inverse)" opacity="0.92" />
+              <circle cx="18" cy="18" r="3.5" fill="var(--accent-solid)" />
             </svg>
           </div>
           <span class="brand-name">{{ systemName }}</span>
@@ -108,6 +108,25 @@
             </div>
           </el-popover>
 
+          <el-tooltip :content="isDark ? '切换到亮色模式' : '切换到暗色模式'" placement="bottom">
+            <button class="header-action-btn" @click="toggleTheme">
+              <svg v-if="isDark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <circle cx="12" cy="12" r="4" />
+                <line x1="12" y1="1" x2="12" y2="3" />
+                <line x1="12" y1="21" x2="12" y2="23" />
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                <line x1="1" y1="12" x2="3" y2="12" />
+                <line x1="21" y1="12" x2="23" y2="12" />
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+              </svg>
+              <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            </button>
+          </el-tooltip>
+
           <el-tooltip content="文档下载" placement="bottom">
             <button class="header-action-btn" @click="showDocsDialog = true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -140,7 +159,7 @@
 
     <div class="app-body">
       <!-- Sidebar -->
-      <aside class="app-sidebar" :class="{ collapsed: isCollapse }">
+      <aside class="app-sidebar on-dark" :class="{ collapsed: isCollapse }">
         <nav class="sidebar-nav">
           <template v-for="item in userStore.menuItems" :key="item.path">
             <div v-if="item.children" class="nav-group">
@@ -235,6 +254,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { getBranding } from '@/api/system'
+import { isDark, toggleTheme } from '@/composables/useTheme'
 import { getDocs, downloadDoc, type DocItem } from '@/api/system'
 import { getAppVersion } from '@/api/system'
 import {
@@ -330,51 +350,47 @@ async function fetchNotifications() {
   const items: NotifyItem[] = []
   let unread = 0
 
+  // 两个数据源互不依赖，并行拉取（原先串行 await，多一个往返）
+  const auditPromise = canViewAudit.value
+    ? (getUnreadAlerts(20) as any).then((r: any) => r).catch(() => null)
+    : Promise.resolve(null)
+  const sysPromise = (getUnreadNotifications(20) as any)
+    .then((r: any) => r).catch(() => null)
+  const [auditRes, sysRes] = await Promise.all([auditPromise, sysPromise])
+
   // 1) 审计告警（需要 log_view 权限）
-  if (canViewAudit.value) {
-    try {
-      const res = await getUnreadAlerts(20) as any
-      if (res.code === 0) {
-        unread += res.data?.unread || 0
-        for (const a of (res.data?.items || [])) {
-          items.push({
-            id: `audit_${a.id}`,
-            type: 'audit_alert',
-            title: a.rule_name || '审计告警',
-            message: a.message,
-            level: a.alert_level || 'warning',
-            created_at: a.created_at,
-            read: false,
-          })
-        }
-      }
-    } catch {
-      // 单个数据源失败不影响其它来源
+  if (auditRes && auditRes.code === 0) {
+    unread += auditRes.data?.unread || 0
+    for (const a of (auditRes.data?.items || [])) {
+      items.push({
+        id: `audit_${a.id}`,
+        type: 'audit_alert',
+        title: a.rule_name || '审计告警',
+        message: a.message,
+        level: a.alert_level || 'warning',
+        created_at: a.created_at,
+        read: false,
+      })
     }
   }
 
   // 2) 系统通知
-  try {
-    const res = await getUnreadNotifications(20) as any
-    if (res.code === 0) {
-      unread += res.data?.unread || 0
-      for (const n of (res.data?.items || [])) {
-        const tab = NOTIFY_TYPE_MAP[n.type]
-        if (!tab) continue
-        items.push({
-          id: `sys_${n.id}`,
-          type: tab,
-          title: n.title,
-          message: n.message || '',
-          level: n.level || 'info',
-          created_at: n.created_at,
-          link: n.link || undefined,
-          read: n.status === 'read',
-        })
-      }
+  if (sysRes && sysRes.code === 0) {
+    unread += sysRes.data?.unread || 0
+    for (const n of (sysRes.data?.items || [])) {
+      const tab = NOTIFY_TYPE_MAP[n.type]
+      if (!tab) continue
+      items.push({
+        id: `sys_${n.id}`,
+        type: tab,
+        title: n.title,
+        message: n.message || '',
+        level: n.level || 'info',
+        created_at: n.created_at,
+        link: n.link || undefined,
+        read: n.status === 'read',
+      })
     }
-  } catch {
-    // 同上
   }
 
   items.sort((a, b) => {
@@ -394,6 +410,10 @@ async function handleAckAll() {
     if (canViewAudit.value) tasks.push(acknowledgeAllAlerts() as any)
     await Promise.all(tasks)
     ElMessage.success('已全部处理')
+    // 乐观更新：先本地清零角标并清空列表，用户立即看到结果，
+    // 再后台静默刷新校准 —— 避免等待「ack + 重新拉取」的整条串行链
+    unreadCount.value = 0
+    notifyItems.value = []
     fetchNotifications()
   } catch {
     ElMessage.error('操作失败')
@@ -588,18 +608,21 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: var(--color-surface-subtle);
+  background: var(--bg-canvas);
 }
 
-/* ─── Header ─── */
+/* ─── Header（深色框架的一部分）───
+   与侧栏共用 frame 渐变端点：顶栏横向渐变、侧栏纵向渐变，
+   左上转角同色相接，视觉上是一整块连续的导航框架。 */
 .app-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   height: var(--header-height);
   padding: 0 var(--spacing-16);
-  background: var(--color-surface-white);
-  border-bottom: 1px solid var(--color-border-default);
+  background: linear-gradient(90deg, var(--bg-frame-start) 0%, var(--bg-frame-end) 100%);
+  border-bottom: 1px solid var(--border-sidebar);
+  box-shadow: var(--shadow-frame);
   z-index: 100;
   flex-shrink: 0;
 }
@@ -618,15 +641,15 @@ onUnmounted(() => {
   height: 34px;
   border: none;
   background: transparent;
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: color, background-color, border-color, box-shadow, transform, opacity var(--transition-fast);
 }
 
 .sidebar-toggle:hover {
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
+  background: var(--bg-surface-sunken);
+  color: var(--fg-default);
 }
 
 .brand {
@@ -638,7 +661,7 @@ onUnmounted(() => {
 .brand-name {
   font-size: var(--font-size-16);
   font-weight: var(--font-weight-700);
-  color: var(--color-text-primary);
+  color: var(--fg-default);
   letter-spacing: var(--letter-spacing-tight);
 }
 
@@ -653,7 +676,11 @@ onUnmounted(() => {
   max-width: 120px;
   object-fit: contain;
   border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.15);
+  /* 顶栏为深色，logo 由后端上传、底色不可控，
+     统一加浅色托底，保证任何 logo 在深色框架上都清晰可辨 */
+  background: var(--bg-logo-plate);
+  padding: 3px 8px;
+  box-shadow: 0 2px 10px var(--accent-glow-color);
 }
 
 .brand-name {
@@ -663,7 +690,7 @@ onUnmounted(() => {
   white-space: nowrap;
   font-size: var(--font-size-18);
   font-weight: var(--font-weight-700);
-  color: var(--color-text-primary);
+  color: var(--fg-default);
   letter-spacing: var(--letter-spacing-tight);
 }
 
@@ -671,9 +698,9 @@ onUnmounted(() => {
 .app-version {
   font-size: var(--font-size-12);
   font-weight: var(--font-weight-500);
-  color: var(--color-text-tertiary);
-  background: var(--color-surface-muted);
-  border: 1px solid var(--color-border-light);
+  color: var(--fg-subtle);
+  background: var(--bg-surface-sunken);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-tag);
   padding: 1px 6px;
   line-height: 18px;
@@ -688,12 +715,12 @@ onUnmounted(() => {
 
 .header-breadcrumb {
   font-size: var(--font-size-14);
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
 }
 
 .breadcrumb-current {
   font-weight: var(--font-weight-500);
-  color: var(--color-text-secondary);
+  color: var(--fg-muted);
 }
 
 .header-actions {
@@ -710,15 +737,15 @@ onUnmounted(() => {
   height: 34px;
   border: none;
   background: transparent;
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: color, background-color, border-color, box-shadow, transform, opacity var(--transition-fast);
 }
 
 .header-action-btn:hover {
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
+  background: var(--bg-surface-sunken);
+  color: var(--fg-default);
 }
 
 /* ─── 通知中心 ─── */
@@ -740,7 +767,7 @@ onUnmounted(() => {
   padding: 0 4px;
   border-radius: 8px;
   background: var(--el-color-danger);
-  color: #fff;
+  color: var(--fg-inverse);
   font-size: 11px;
   line-height: 16px;
   text-align: center;
@@ -755,7 +782,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: 10px 14px;
-  border-bottom: 1px solid var(--color-border-light, #ebeef5);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .notify-title {
@@ -771,7 +798,7 @@ onUnmounted(() => {
 .notify-empty {
   padding: 32px 0;
   text-align: center;
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
   font-size: 13px;
 }
 
@@ -781,7 +808,7 @@ onUnmounted(() => {
   flex-wrap: nowrap;
   gap: 4px;
   padding: 8px 14px;
-  border-bottom: 1px solid var(--color-border-light, #ebeef5);
+  border-bottom: 1px solid var(--border-subtle);
   /* 分类过多时横向滚动，不换行 */
   overflow-x: auto;
   scrollbar-width: none;
@@ -799,15 +826,15 @@ onUnmounted(() => {
   gap: 4px;
   padding: 3px 10px;
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-muted);
   border-radius: 12px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: color, background-color, border-color, box-shadow, transform, opacity 0.2s;
   white-space: nowrap;
 }
 
 .notify-tab:hover {
-  background: var(--color-surface-muted);
+  background: var(--bg-surface-sunken);
 }
 
 .notify-tab.active {
@@ -822,7 +849,7 @@ onUnmounted(() => {
   padding: 0 4px;
   border-radius: 8px;
   background: var(--el-color-danger);
-  color: #fff;
+  color: var(--fg-inverse);
   font-size: 10px;
   line-height: 16px;
   text-align: center;
@@ -838,11 +865,11 @@ onUnmounted(() => {
   gap: 10px;
   padding: 10px 14px;
   cursor: pointer;
-  border-bottom: 1px solid var(--color-border-light, #f2f3f5);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .notify-item:hover {
-  background: var(--color-surface-muted);
+  background: var(--bg-surface-sunken);
 }
 
 .notify-level {
@@ -879,13 +906,13 @@ onUnmounted(() => {
 .notify-item-title {
   font-size: 13px;
   font-weight: 500;
-  color: var(--color-text-primary);
+  color: var(--fg-default);
 }
 
 .notify-item-msg {
   margin-top: 2px;
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -894,7 +921,7 @@ onUnmounted(() => {
 .notify-item-time {
   margin-top: 4px;
   font-size: 11px;
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
 }
 
 /* ─── User Avatar ─── */
@@ -909,7 +936,7 @@ onUnmounted(() => {
 }
 
 .user-avatar-btn:hover {
-  background: var(--color-surface-muted);
+  background: var(--bg-surface-sunken);
 }
 
 .user-avatar {
@@ -919,8 +946,8 @@ onUnmounted(() => {
   width: 30px;
   height: 30px;
   border-radius: var(--radius-md);
-  background: linear-gradient(135deg, var(--color-primary-500), var(--color-primary-400));
-  color: var(--color-text-inverse);
+  background: linear-gradient(135deg, var(--accent-solid), var(--accent-bright));
+  color: var(--fg-inverse);
   font-size: var(--font-size-13);
   font-weight: var(--font-weight-600);
 }
@@ -928,7 +955,7 @@ onUnmounted(() => {
 .user-name {
   font-size: var(--font-size-14);
   font-weight: var(--font-weight-500);
-  color: var(--color-text-primary);
+  color: var(--fg-default);
 }
 
 /* ─── Body ─── */
@@ -938,12 +965,13 @@ onUnmounted(() => {
   overflow: hidden;
 }
 
-/* ─── Sidebar ─── */
+/* ─── Sidebar（暗色）─── */
 .app-sidebar {
   width: var(--sidebar-width);
   flex-shrink: 0;
-  background: var(--color-surface-white);
-  border-right: 1px solid var(--color-border-default);
+  background: linear-gradient(180deg, var(--bg-sidebar) 0%, var(--bg-sidebar-end) 100%);
+  border-right: 1px solid var(--border-sidebar);
+  box-shadow: var(--shadow-sidebar);
   display: flex;
   flex-direction: column;
   transition: width var(--transition-base);
@@ -965,7 +993,7 @@ onUnmounted(() => {
 }
 
 .sidebar-nav::-webkit-scrollbar-thumb {
-  background: var(--color-border-hover);
+  background: var(--border-strong);
   border-radius: var(--radius-full);
 }
 
@@ -977,7 +1005,7 @@ onUnmounted(() => {
 .nav-group-title {
   font-size: 11px;
   font-weight: var(--font-weight-600);
-  color: var(--color-text-tertiary);
+  color: var(--fg-muted);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   padding: var(--spacing-12) var(--spacing-16) var(--spacing-6);
@@ -992,24 +1020,24 @@ onUnmounted(() => {
   padding: 9px var(--spacing-16);
   margin: 1px var(--spacing-8);
   border-radius: var(--radius-md);
-  color: var(--color-text-secondary);
+  color: var(--fg-muted);
   font-size: var(--font-size-14);
   font-weight: var(--font-weight-500);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: color, background-color, border-color, box-shadow, transform, opacity var(--transition-fast);
   text-decoration: none;
   white-space: nowrap;
 }
 
 .nav-item:hover {
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
+  background: var(--bg-surface-hover);
+  color: var(--fg-default);
 }
 
 .nav-item.active,
 .nav-item.router-link-exact-active {
-  background: var(--color-primary-50);
-  color: var(--color-primary-600);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
 }
 
 .nav-item.active::before {
@@ -1020,8 +1048,9 @@ onUnmounted(() => {
   transform: translateY(-50%);
   width: 3px;
   height: 20px;
-  background: var(--color-primary-500);
+  background: var(--accent-solid);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  box-shadow: 0 0 8px var(--accent-glow-color);
 }
 
 .nav-icon {
@@ -1050,7 +1079,7 @@ onUnmounted(() => {
 .app-content {
   flex: 1;
   overflow-y: auto;
-  background: var(--color-surface-subtle);
+  background: var(--bg-canvas);
 }
 
 .app-content > .page-shell:first-child {
@@ -1064,14 +1093,14 @@ onUnmounted(() => {
 }
 
 .docs-loading-text {
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
   font-size: var(--font-size-14);
 }
 
 .docs-empty {
   text-align: center;
   padding: 40px 0;
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
   font-size: var(--font-size-14);
 }
 
@@ -1089,17 +1118,17 @@ onUnmounted(() => {
   gap: var(--spacing-12);
   padding: var(--spacing-12) var(--spacing-12);
   border-radius: var(--radius-md);
-  background: var(--color-surface-muted);
+  background: var(--bg-surface-sunken);
   transition: background var(--transition-fast);
 }
 
 .docs-item:hover {
-  background: var(--color-surface-hover);
+  background: var(--bg-surface-hover);
 }
 
 .docs-item-icon {
   flex-shrink: 0;
-  color: var(--color-primary-500);
+  color: var(--accent-solid);
   display: flex;
   align-items: center;
 }
@@ -1112,7 +1141,7 @@ onUnmounted(() => {
 .docs-item-name {
   font-size: var(--font-size-14);
   font-weight: var(--font-weight-500);
-  color: var(--color-text-primary);
+  color: var(--fg-default);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1120,7 +1149,7 @@ onUnmounted(() => {
 
 .docs-item-meta {
   font-size: var(--font-size-12);
-  color: var(--color-text-tertiary);
+  color: var(--fg-subtle);
   margin-top: 2px;
 }
 
@@ -1130,19 +1159,19 @@ onUnmounted(() => {
   gap: 4px;
   flex-shrink: 0;
   padding: 6px 14px;
-  border: 1px solid var(--color-primary-300);
-  background: var(--color-primary-50);
-  color: var(--color-primary-600);
+  border: 1px solid var(--accent-border);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
   border-radius: var(--radius-md);
   font-size: var(--font-size-13);
   font-weight: var(--font-weight-500);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: color, background-color, border-color, box-shadow, transform, opacity var(--transition-fast);
 }
 
 .docs-download-btn:hover {
-  background: var(--color-primary-500);
-  color: #fff;
-  border-color: var(--color-primary-500);
+  background: var(--accent-solid);
+  color: var(--fg-inverse);
+  border-color: var(--accent-solid);
 }
 </style>

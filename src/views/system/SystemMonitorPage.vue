@@ -93,14 +93,14 @@
                       <li><b>审计规则</b> — SysAuditRule 表中的审计规则配置</li>
                     </ul>
                     <el-divider style="margin: 10px 0;" />
-                    <p style="margin: 0 0 6px; color: #E6A23C; font-size: 12px;">⚠️ 不包含以下业务数据：</p>
-                    <ul style="margin: 0; padding-left: 18px; color: #909399; font-size: 12px;">
+                    <p style="margin: 0 0 6px; color: var(--warning-text); font-size: 12px;">⚠️ 不包含以下业务数据：</p>
+                    <ul style="margin: 0; padding-left: 18px; color: var(--info-text); font-size: 12px;">
                       <li>用户账号、角色权限</li>
                       <li>资产连接信息、数据库 schema</li>
                       <li>分类分级任务结果、扫描发现记录</li>
                       <li>确认的脱敏/加密字段记录</li>
                     </ul>
-                    <p style="margin: 8px 0 0; color: #67C23A; font-size: 12px;">💡 建议定期做 MySQL 全量备份以保护业务数据</p>
+                    <p style="margin: 8px 0 0; color: var(--success-text); font-size: 12px;">💡 建议定期做 MySQL 全量备份以保护业务数据</p>
                   </div>
                 </el-popover>
                 <el-button type="primary" size="small" @click="handleCreateBackup" :loading="backupLoading">创建备份</el-button>
@@ -228,6 +228,8 @@ import {
   type BackupItem,
   type SystemLogItem,
 } from '@/api/system'
+import { cssVar } from '@/utils/css-var'
+import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT, onThemeChange, tooltipConfig, gradient } from '@/utils/chart-palette'
 
 const activeTab = ref('status')
 const backupLoading = ref(false)
@@ -351,9 +353,9 @@ watch(activeTab, (tab) => {
 })
 
 function getColor(value: number, thresholds: number[]): string {
-  if (value > thresholds[1]) return '#F56C6C'
-  if (value > thresholds[0]) return '#E6A23C'
-  return '#67C23A'
+  if (value > thresholds[1]) return cssVar('--danger-solid')
+  if (value > thresholds[0]) return cssVar('--warning-solid')
+  return cssVar('--success-solid')
 }
 
 function initCharts() {
@@ -367,7 +369,9 @@ function initCharts() {
       max: 100,
       pointer: { show: false },
       progress: { show: true, width: 18 },
-      axisLine: { lineStyle: { width: 18 } },
+      // 轨道底色 + 进度色，均取自设计令牌（此前未设置，导致 ECharts 用默认蓝）
+      color: [cssVar('--accent-solid')],
+      axisLine: { lineStyle: { width: 18, color: [[1, cssVar('--bg-surface-raised')]] } },
       axisTick: { show: false },
       splitLine: { show: false },
       axisLabel: { show: false },
@@ -396,18 +400,21 @@ function updateCharts(data: MonitorStatus) {
   const memVal = Math.round((data.memory_usage || 0) * 10) / 10
   const diskVal = Math.round((data.disk_usage || 0) * 10) / 10
 
-  const cpuColor = cpuVal > 80 ? '#F56C6C' : cpuVal > 60 ? '#E6A23C' : '#67C23A'
-  const memColor = memVal > 80 ? '#F56C6C' : memVal > 60 ? '#E6A23C' : '#67C23A'
-  const diskColor = diskVal > 90 ? '#F56C6C' : diskVal > 80 ? '#E6A23C' : '#67C23A'
+  const cpuColor = cpuVal > 80 ? cssVar('--danger-solid')
+    : cpuVal > 60 ? cssVar('--warning-solid') : cssVar('--success-solid')
+  const memColor = memVal > 80 ? cssVar('--danger-solid')
+    : memVal > 60 ? cssVar('--warning-solid') : cssVar('--success-solid')
+  const diskColor = diskVal > 90 ? cssVar('--danger-solid')
+    : diskVal > 80 ? cssVar('--warning-solid') : cssVar('--success-solid')
 
   if (cpuChart) {
-    cpuChart.setOption({ series: [{ data: [{ value: cpuVal }] }] })
+    cpuChart.setOption({ series: [{ color: [cpuColor], data: [{ value: cpuVal }] }] })
   }
   if (memChart) {
-    memChart.setOption({ series: [{ data: [{ value: memVal }] }] })
+    memChart.setOption({ series: [{ color: [memColor], data: [{ value: memVal }] }] })
   }
   if (diskChart) {
-    diskChart.setOption({ series: [{ data: [{ value: diskVal }] }] })
+    diskChart.setOption({ series: [{ color: [diskColor], data: [{ value: diskVal }] }] })
   }
 
   loadAvg[0] = (data.load_avg_1m || 0).toFixed(2)
@@ -465,9 +472,9 @@ function renderTrendChart(data: PerformanceData) {
   }) || []
 
   const option: echarts.EChartsOption = {
-    tooltip: { trigger: 'axis', formatter: (params: any) => {
+    tooltip: { ...tooltipConfig('axis'), formatter: (params: any) => {
       const time = params[0]?.axisValue || ''
-      return params.map((p: any) => `${p.marker} ${p.seriesName}: <b>${p.value}%</b>`).join('<br/>') + `<br/><span style="color:#999;font-size:11px">${time}</span>`
+      return params.map((p: any) => `${p.marker} ${p.seriesName}: <b>${p.value}%</b>`).join('<br/>') + `<br/><span style="color:var(--fg-on-tooltip-muted);font-size:11px">${time}</span>`
     }},
     legend: { data: ['CPU', '内存', '磁盘'], top: 10 },
     grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
@@ -479,9 +486,9 @@ function renderTrendChart(data: PerformanceData) {
     },
     yAxis: { type: 'value', min: 0, max: 100, name: '使用率(%)' },
     series: [
-      { name: 'CPU', type: 'line', data: data.cpu_history || [], smooth: true, lineStyle: { width: 2 }, areaStyle: { opacity: 0.15 }, itemStyle: { color: '#409EFF' } },
-      { name: '内存', type: 'line', data: data.memory_history || [], smooth: true, lineStyle: { width: 2 }, areaStyle: { opacity: 0.15 }, itemStyle: { color: '#E6A23C' } },
-      { name: '磁盘', type: 'line', data: data.disk_history || [], smooth: true, lineStyle: { width: 2 }, areaStyle: { opacity: 0.15 }, itemStyle: { color: '#67C23A' } },
+      { name: 'CPU', type: 'line', data: data.cpu_history || [], smooth: 0.3, lineStyle: { width: 2 }, areaStyle: { opacity: 0.15 }, itemStyle: { color: cssVar('--accent-solid') } },
+      { name: '内存', type: 'line', data: data.memory_history || [], smooth: 0.3, lineStyle: { width: 2 }, areaStyle: { opacity: 0.15 }, itemStyle: { color: cssVar('--warning-solid') } },
+      { name: '磁盘', type: 'line', data: data.disk_history || [], smooth: 0.3, lineStyle: { width: 2 }, areaStyle: { opacity: 0.15 }, itemStyle: { color: cssVar('--success-solid') } },
     ],
   }
   trendChart.setOption(option)
@@ -651,6 +658,13 @@ function handleResize() {
   trendChart?.resize()
 }
 
+
+/* ── 主题切换 → 重绘图表（ECharts 的颜色在 setOption 时固化，需重新绘制）── */
+let stopThemeWatch: (() => void) | null = null
+onMounted(() => {
+  stopThemeWatch = onThemeChange(() => { initCharts(); fetchStatus() })
+})
+
 onMounted(() => {
   nextTick(() => {
     initCharts()
@@ -662,6 +676,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  stopThemeWatch?.()
   cpuChart?.dispose()
   memChart?.dispose()
   diskChart?.dispose()
@@ -675,34 +690,34 @@ onUnmounted(() => {
 .flex-between { display: flex; justify-content: space-between; align-items: center; }
 .flex-center { display: flex; align-items: center; }
 .load-avg { display: flex; justify-content: space-around; padding: 20px 0; }
-.load-item { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px 40px; background: #f5f7fa; border-radius: 8px; min-width: 120px; }
-.load-label { font-size: 14px; color: #909399; font-weight: 500; }
-.load-value { font-size: 28px; font-weight: bold; color: #409EFF; }
+.load-item { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px 40px; background: var(--bg-canvas); border-radius: 8px; min-width: 120px; }
+.load-label { font-size: 14px; color: var(--info-text); font-weight: 500; }
+.load-value { font-size: 28px; font-weight: bold; color: var(--accent-text); }
 /* 日志查看器 */
 .log-viewer { height: calc(100vh - 160px); display: flex; flex-direction: column; }
-.log-toolbar { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 8px; margin-bottom: 8px; flex-wrap: wrap; gap: 8px; }
+.log-toolbar { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: linear-gradient(135deg, var(--accent-solid) 0%, var(--accent-bright) 100%); border-radius: 8px; margin-bottom: 8px; flex-wrap: wrap; gap: 8px; }
 .log-toolbar-left { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .log-toolbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.log-filename { font-weight: bold; color: #fff; font-size: 15px; }
+.log-filename { font-weight: bold; color: var(--fg-inverse); font-size: 15px; }
 .log-stats { display: flex; align-items: center; gap: 12px; font-size: 13px; }
-.stat-item { display: flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 10px; background: rgba(255,255,255,0.2); color: #fff; }
-.stat-item.error .stat-dot { background: #f56c6c; }
-.stat-item.warning .stat-dot { background: #e6a23c; }
-.stat-item.info .stat-dot { background: #409eff; }
-.stat-item.debug .stat-dot { background: #909399; }
+.stat-item { display: flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 10px; background: rgba(255,255,255,0.2); color: var(--fg-inverse); }
+.stat-item.error .stat-dot { background: var(--danger-solid); }
+.stat-item.warning .stat-dot { background: var(--warning-solid); }
+.stat-item.info .stat-dot { background: var(--accent-solid); }
+.stat-item.debug .stat-dot { background: CHART_TEXT.subtle(); }
 .stat-dot { width: 8px; height: 8px; border-radius: 50%; }
 .stat-total { color: rgba(255,255,255,0.8); font-size: 12px; }
 /* 日志内容区 */
-.log-content { flex: 1; overflow: auto; background: #1e1e1e; border-radius: 8px; }
-.log-loading, .log-empty { display: flex; align-items: center; justify-content: center; height: 100%; color: #909399; font-size: 14px; }
+.log-content { flex: 1; overflow: auto; background: var(--bg-console); border-radius: 8px; }
+.log-loading, .log-empty { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--info-text); font-size: 14px; }
 .log-lines { padding: 8px 0; }
 .log-line { font-family: Monaco, Menlo, 'Courier New', monospace; font-size: 13px; line-height: 1.6; padding: 2px 12px; white-space: pre-wrap; word-break: break-all; border-left: 3px solid transparent; }
 .log-line:hover { background: rgba(255,255,255,0.05); }
 /* 日志级别颜色 */
-.log-error { color: #f56c6c; border-left-color: #f56c6c; }
-.log-warning { color: #e6a23c; border-left-color: #e6a23c; }
-.log-info { color: #409eff; border-left-color: #409eff; }
-.log-debug { color: #909399; border-left-color: #909399; }
+.log-error { color: var(--danger-text); border-left-color: CHART_TEXT.danger(); }
+.log-warning { color: var(--warning-text); border-left-color: CHART_TEXT.warning(); }
+.log-info { color: var(--accent-text); border-left-color: var(--accent-solid); }
+.log-debug { color: var(--info-text); border-left-color: CHART_TEXT.subtle(); }
 /* 关键字高亮 */
-:deep(.log-highlight) { background: #ffd700; color: #000; padding: 0 2px; border-radius: 2px; font-weight: bold; }
+:deep(.log-highlight) { background: var(--bg-highlight); color: var(--fg-on-highlight); padding: 0 2px; border-radius: 2px; font-weight: bold; }
 </style>

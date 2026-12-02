@@ -45,7 +45,7 @@
             <el-table-column label="分类名称" min-width="160">
               <template #default="{ row }">
                 <span style="display: inline-flex; align-items: center; gap: 4px; white-space: nowrap">
-                  <el-icon :size="14" :color="row.children?.length ? '#409EFF' : '#86909c'">
+                  <el-icon :size="14" :color="row.children?.length ? 'var(--accent-solid)' : 'var(--fg-subtle)'">
                     <component :is="row.children?.length ? FolderOpened : Document" />
                   </el-icon>
                   {{ row.name }}
@@ -54,7 +54,7 @@
             </el-table-column>
             <el-table-column label="分类路径" min-width="200" show-overflow-tooltip>
               <template #default="{ row }">
-                <span style="color: #909399; font-size: 12px;">{{ row.path || '-' }}</span>
+                <span style="color: var(--info-text); font-size: 12px;">{{ row.path || '-' }}</span>
               </template>
             </el-table-column>
             <el-table-column label="数据分级" min-width="80" align="center">
@@ -63,11 +63,11 @@
                   v-if="row.level_code"
                   :color="getLevelColor(row.level_code)"
                   size="small"
-                  style="color: #fff; border: none; font-weight: 500; white-space: nowrap"
+                  :style="{ color: getLevelText(row.level_code), border: 'none', fontWeight: 500, whiteSpace: 'nowrap' }"
                 >
                   {{ row.level_code }}
                 </el-tag>
-                <span v-else style="color: #c9cdd4">-</span>
+                <span v-else style="color: var(--fg-disabled)">-</span>
               </template>
             </el-table-column>
             <el-table-column label="是否敏感" min-width="68" align="center">
@@ -77,7 +77,7 @@
                     {{ row.is_sensitive ? '敏感' : '非敏感' }}
                   </el-tag>
                 </template>
-                <span v-else style="color: #c9cdd4">-</span>
+                <span v-else style="color: var(--fg-disabled)">-</span>
               </template>
             </el-table-column>
             <el-table-column label="操作" min-width="180">
@@ -123,7 +123,7 @@
                   </el-tag>
                   <el-tag v-if="row.rules.length > 3" size="small" effect="plain">+{{ row.rules.length - 3 }}</el-tag>
                 </div>
-                <span v-else style="color: #c9cdd4">-</span>
+                <span v-else style="color: var(--fg-disabled)">-</span>
               </template>
             </el-table-column>
             <el-table-column label="启用" min-width="58" align="center">
@@ -179,11 +179,11 @@
                   v-if="row.level_code"
                   :color="getLevelColor(row.level_code)"
                   size="small"
-                  style="color: #fff; border: none; white-space: nowrap"
+                  :style="{ color: getLevelText(row.level_code), border: 'none', whiteSpace: 'nowrap' }"
                 >
                   {{ row.level_code }}
                 </el-tag>
-                <span v-else style="color: #c9cdd4">-</span>
+                <span v-else style="color: var(--fg-disabled)">-</span>
               </template>
             </el-table-column>
             <el-table-column label="是否敏感" min-width="76" align="center">
@@ -201,14 +201,14 @@
             </el-table-column>
             <el-table-column label="脱敏" min-width="56" align="center">
               <template #default="{ row }">
-                <el-icon v-if="row.suggest_mask" color="#67C23A" size="16"><Check /></el-icon>
-                <span v-else style="color: #c9cdd4">-</span>
+                <el-icon v-if="row.suggest_mask" color=CHART_TEXT.success() size="16"><Check /></el-icon>
+                <span v-else style="color: var(--fg-disabled)">-</span>
               </template>
             </el-table-column>
             <el-table-column label="加密" min-width="56" align="center">
               <template #default="{ row }">
-                <el-icon v-if="row.suggest_encrypt" color="#67C23A" size="16"><Check /></el-icon>
-                <span v-else style="color: #c9cdd4">-</span>
+                <el-icon v-if="row.suggest_encrypt" color=CHART_TEXT.success() size="16"><Check /></el-icon>
+                <span v-else style="color: var(--fg-disabled)">-</span>
               </template>
             </el-table-column>
             <el-table-column label="操作" min-width="110">
@@ -366,7 +366,8 @@
         </el-form-item>
         <el-form-item label="数据分级" required>
           <template v-if="selectedCategoryLevel">
-            <el-tag :color="getLevelColor(selectedCategoryLevel.level_code)" style="color: #fff; border: none;">
+            <el-tag :color="getLevelColor(selectedCategoryLevel.level_code)"
+              :style="{ color: getLevelText(selectedCategoryLevel.level_code), border: 'none' }">
               {{ selectedCategoryLevel.level_code }}
             </el-tag>
             <span class="inherit-hint">继承自「{{ selectedCategoryName }}」</span>
@@ -382,7 +383,7 @@
           <el-col :span="12">
             <el-form-item label="命中率阈值">
               <el-input-number v-model="dtForm.hit_threshold" :min="0" :max="100" controls-position="right" style="width: 140px" />
-              <span style="margin-left: 6px; color: #86909c">%</span>
+              <span style="margin-left: 6px; color: var(--fg-subtle)">%</span>
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -427,6 +428,8 @@ import {
   getDataTypes, createDataType, updateDataType, deleteDataType,
   getLevels,
 } from '@/api/classification'
+import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT } from '@/utils/chart-palette'
+import { levelTextColor, levelColor } from '@/utils/level-colors'
 
 const route = useRoute()
 const tplId = Number(route.params.id)
@@ -543,10 +546,16 @@ const referencedFeatureIds = computed(() => {
 
 // ===== 工具函数 =====
 function getLevelColor(code: string): string {
-  if (!code) return '#909399'
-  // 从组件已加载的 levels 数据获取颜色
+  if (!code) return CHART_TEXT.subtle()
+  // 底色真值 = 数据库 data_level.color
   const found = levels.value.find((l: any) => l.level_code === code)
-  return found?.color || '#909399'
+  return levelColor(code, found?.color)
+}
+
+function getLevelText(code: string): string {
+  if (!code) return CHART_TEXT.subtle()
+  const found = levels.value.find((l: any) => l.level_code === code)
+  return levelTextColor(code, found?.color)
 }
 
 // ===== 加载数据 =====
@@ -896,8 +905,8 @@ onMounted(loadAll)
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  background: #fff;
-  border: 1px solid #e5e6eb;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
   border-radius: 8px;
   padding: 20px 24px;
   margin-bottom: 16px;
@@ -907,13 +916,13 @@ onMounted(loadAll)
   margin: 0;
   font-size: 18px;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--fg-default);
 }
 
 .header-desc {
   margin: 4px 0 0;
   font-size: 13px;
-  color: #86909c;
+  color: var(--fg-subtle);
 }
 
 .header-badges {
@@ -924,8 +933,8 @@ onMounted(loadAll)
 
 /* ===== Tab卡片 ===== */
 .tab-card {
-  background: #fff;
-  border: 1px solid #e5e6eb;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
   border-radius: 8px;
   padding: 0 20px 20px;
   overflow: visible;
@@ -934,8 +943,8 @@ onMounted(loadAll)
 .tab-card :deep(.el-tabs__header) {
   margin: 0 -20px;
   padding: 0 20px;
-  background: #f7f8fa;
-  border-bottom: 1px solid #e5e6eb;
+  background: var(--bg-canvas);
+  border-bottom: 1px solid var(--border-default);
   border-radius: 8px 8px 0 0;
 }
 
@@ -976,7 +985,7 @@ onMounted(loadAll)
 
 /* ===== 父级分类名 ===== */
 .parent-name {
-  color: #4e5969;
+  color: var(--fg-muted);
   font-size: 13px;
 }
 
@@ -997,32 +1006,32 @@ onMounted(loadAll)
 .rule-row {
   margin-bottom: 8px;
   padding: 8px 10px;
-  background: #fafafa;
+  background: var(--bg-canvas);
   border-radius: 6px;
-  border: 1px solid #eee;
+  border: 1px solid var(--border-default);
 }
 
 /* ===== 分割标题 ===== */
 .divider-title {
   font-size: 14px;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--fg-default);
   margin-bottom: 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .hint {
   font-weight: normal;
   font-size: 12px;
-  color: #86909c;
+  color: var(--fg-subtle);
   margin-left: 6px;
 }
 
 /* ===== 继承提示 ===== */
 .inherit-hint {
   margin-left: 8px;
-  color: #86909c;
+  color: var(--fg-subtle);
   font-size: 12px;
 }
 

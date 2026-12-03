@@ -1,6 +1,8 @@
 node_modules
 dist
 .git
+auto-imports.d.ts
+components.d.ts
 .env
 .env.*
 *.md

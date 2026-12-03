@@ -4,6 +4,10 @@ node_modules/
 # Build output
 dist/
 
+# 自动生成的类型声明（vite 构建时重新生成）
+auto-imports.d.ts
+components.d.ts
+
 # Environment files
 .env
 .env.local

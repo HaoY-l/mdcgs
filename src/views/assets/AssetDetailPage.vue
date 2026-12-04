@@ -97,9 +97,22 @@
               </template>
             </el-table-column>
             <el-table-column label="表数量" min-width="100" align="center">
-              <template #default="{ row }">{{ row.tables?.length || 0 }}</template>
+              <template #default="{ row }">{{ row.table_count || 0 }}</template>
             </el-table-column>
           </el-table>
+          <!-- 数据库列表分页 -->
+          <el-pagination
+            v-if="dbTotal > 0"
+            style="margin-top: 12px; justify-content: flex-end;"
+            background
+            :current-page="dbPage"
+            :page-size="dbPageSize"
+            :page-sizes="dbPageSizes"
+            :total="dbTotal"
+            layout="total, sizes, prev, pager, next"
+            @size-change="(s: number) => { dbPageSize = s; dbPage = 1; fetchDatabases() }"
+            @current-change="(p: number) => { dbPage = p; fetchDatabases() }"
+          />
         </el-tab-pane>
 
         <el-tab-pane v-if="isAdmin" label="样本数据" name="samples">
@@ -107,7 +120,7 @@
             <el-form inline>
               <el-form-item label="数据库">
                 <el-select v-model="sampleDbId" placeholder="选数据库" @change="loadSampleTables" style="width: 200px">
-                  <el-option v-for="db in dbList" :key="db.id || db.db_id" :label="db.name" :value="db.id || db.db_id" />
+                  <el-option v-for="db in sampleDbList" :key="db.id || db.db_id" :label="db.name" :value="db.id || db.db_id" />
                 </el-select>
               </el-form-item>
               <el-form-item label="数据表">
@@ -160,11 +173,17 @@ const dbLoading = ref(false)
 const activeTab = ref('dbs')
 const asset = ref<any>(null)
 const dbList = ref<any[]>([])
+// 数据库列表分页
+const dbPage = ref(1)
+const dbPageSize = ref(50)
+const dbPageSizes = [50, 100, 200]
+const dbTotal = ref(0)
 // 表列表分页（每个数据库下的表独立分页）
 const tablePageSize = ref(50)
 const tablePageSizes = [50, 100, 200]
 
 // Sample data
+const sampleDbList = ref<any[]>([])
 const sampleDbId = ref<number | null>(null)
 const sampleTableId = ref<number | null>(null)
 const sampleColumnId = ref<number | null>(null)
@@ -242,9 +261,11 @@ async function fetchDatabases() {
   dbLoading.value = true
   try {
     const { getAssetDatabases } = await import('@/api/assets')
-    // 只拉数据库列表：表按需展开加载、字段按需展开加载
-    const dbRes = await getAssetDatabases(assetId, { page_size: 9999 })
-    const dbs = dbRes.data?.items || dbRes.data || []
+    // 只拉数据库列表（分页）：表按需展开加载、字段按需展开加载
+    const dbRes = await getAssetDatabases(assetId, { page: dbPage.value, page_size: dbPageSize.value })
+    const data = dbRes.data || {}
+    const dbs = data.items || []
+    dbTotal.value = data.total || 0
     dbList.value = (Array.isArray(dbs) ? dbs : []).map((db: any) => {
       const dbId = db.id || db.db_id
       return {
@@ -267,6 +288,18 @@ async function fetchDatabases() {
 }
 
 // ===== 样本数据 =====
+/** 样本数据页的数据库下拉：拉全量（与库表结构列表的分页无关） */
+async function fetchSampleDbs() {
+  try {
+    const { getAssetDatabases } = await import('@/api/assets')
+    const res = await getAssetDatabases(assetId, { page_size: 9999 })
+    const items = res.data?.items || res.data || []
+    sampleDbList.value = Array.isArray(items) ? items : []
+  } catch {
+    sampleDbList.value = []
+  }
+}
+
 async function loadSampleTables() {
   sampleTableId.value = null
   sampleColumnId.value = null
@@ -334,6 +367,8 @@ async function loadSamples() {
 onMounted(async () => {
   await fetchAsset()
   await fetchDatabases()
+  // 样本数据页的数据库下拉需要全量列表（库表结构列表是分页的）
+  if (isAdmin.value) await fetchSampleDbs()
 })
 </script>
 

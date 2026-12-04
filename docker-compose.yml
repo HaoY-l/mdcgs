@@ -46,8 +46,8 @@ services:
       - SECRET_KEY=${SECRET_KEY}
       - ENCRYPT_KEY=${ENCRYPT_KEY}
     volumes:
-      - backend_data:/app/data
-      - backend_plugin:/app/plugin
+      - backend_data:/apps/data
+      - backend_plugin:/apps/plugin
     networks:
       - mdcgs-network
 

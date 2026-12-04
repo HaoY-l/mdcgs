@@ -34,13 +34,17 @@
     <el-card shadow="hover">
       <el-tabs v-model="activeTab">
         <el-tab-pane label="库表结构" name="dbs">
-          <el-table :data="dbList" stripe v-loading="dbLoading" style="width: 100%" row-key="db_id">
+          <el-table :data="dbList" stripe v-loading="dbLoading" style="width: 100%" row-key="db_id" @expand-change="handleDbExpand">
             <!-- 数据库行 -->
             <el-table-column type="expand" min-width="30">
               <template #default="{ row }">
                 <div style="padding: 8px 0 8px 20px; background: var(--bg-canvas); border-radius: 4px; margin: 4px;">
-                  <div v-for="tbl in row.tables" :key="tbl.id" style="margin-bottom: 8px;">
-                    <div @click="toggleTable(tbl.id)" style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--bg-surface); border-radius: 4px; border: 1px solid var(--border-default); cursor: pointer; user-select: none;">
+                  <div v-loading="row.tableLoading" style="min-height: 40px;">
+                    <div v-if="!row.tables?.length && !row.tableLoading" style="color: var(--fg-subtle); font-size: 12px; padding: 6px 12px;">
+                      该数据库下暂无数据表
+                    </div>
+                    <div v-for="tbl in row.tables" :key="tbl.id" style="margin-bottom: 8px;">
+                    <div @click="toggleTable(tbl)" style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--bg-surface); border-radius: 4px; border: 1px solid var(--border-default); cursor: pointer; user-select: none;">
                       <el-icon :color="tbl._expanded ? 'var(--accent-solid)' : 'var(--fg-subtle)'">
                         <ArrowRight v-if="!tbl._expanded" /><ArrowDown v-else />
                       </el-icon>
@@ -48,11 +52,14 @@
                       <strong style="flex: 1">{{ tbl.name }}</strong>
                       <el-tag v-if="tbl.comment" size="small" type="info" effect="plain">{{ tbl.comment }}</el-tag>
                       <span style="color: var(--info-text); font-size: 12px;">{{ tbl.row_count || 0 }} 行</span>
-                      <span style="color: var(--info-text); font-size: 12px;">{{ tbl.columns?.length || 0 }} 字段</span>
+                      <span v-if="tbl._colsLoaded" style="color: var(--info-text); font-size: 12px;">{{ tbl.columns?.length || 0 }} 字段</span>
                       <el-tag size="small" :type="tbl._expanded ? 'primary' : 'info'" effect="plain">{{ tbl._expanded ? '收起' : '展开' }}</el-tag>
                     </div>
-                    <!-- 字段列表（折叠/展开） -->
-                    <div v-show="tbl._expanded && tbl.columns?.length" style="padding: 4px 0 0 24px;">
+                    <!-- 字段列表（按需加载：展开某张表时才拉该表字段） -->
+                    <div v-show="tbl._expanded" v-loading="tbl._colsLoading" style="padding: 4px 0 0 24px;">
+                      <div v-if="tbl._colsLoaded && !tbl.columns?.length" style="color: var(--fg-subtle); font-size: 12px; padding: 3px 8px;">
+                        该表无字段信息
+                      </div>
                       <div v-for="col in tbl.columns" :key="col.id" style="display: flex; align-items: center; gap: 8px; padding: 3px 8px; font-size: 13px;">
                         <el-icon :size="12" color=CHART_TEXT.success()><Coin /></el-icon>
                         <span style="font-weight: 500; min-width: 120px;">{{ col.name }}</span>
@@ -62,6 +69,20 @@
                         <el-tag v-if="col.is_primary_key" size="small" type="danger" effect="dark" style="min-width: 32px; text-align: center;">PK</el-tag>
                       </div>
                     </div>
+                    </div>
+                    <!-- 表列表分页 -->
+                    <el-pagination
+                      v-if="row.tableTotal > 0"
+                      style="margin: 8px 0 4px 24px; justify-content: flex-end;"
+                      background
+                      :current-page="row.tablePage"
+                      :page-size="row.tablePageSize"
+                      :page-sizes="tablePageSizes"
+                      :total="row.tableTotal"
+                      layout="total, sizes, prev, pager, next"
+                      @size-change="(s: number) => { row.tablePageSize = s; loadTablesOfDb(row, 1) }"
+                      @current-change="(p: number) => loadTablesOfDb(row, p)"
+                    />
                   </div>
                 </div>
               </template>
@@ -139,6 +160,9 @@ const dbLoading = ref(false)
 const activeTab = ref('dbs')
 const asset = ref<any>(null)
 const dbList = ref<any[]>([])
+// 表列表分页（每个数据库下的表独立分页）
+const tablePageSize = ref(50)
+const tablePageSizes = [50, 100, 200]
 
 // Sample data
 const sampleDbId = ref<number | null>(null)
@@ -157,77 +181,128 @@ async function fetchAsset() {
   } finally { loading.value = false }
 }
 
-function toggleTable(tblId: number) {
-  for (const db of dbList.value) {
-    for (const tbl of (db.tables || [])) {
-      if (tbl.id === tblId) {
-        tbl._expanded = !tbl._expanded
-        return
-      }
-    }
+function toggleTable(tbl: any) {
+  tbl._expanded = !tbl._expanded
+  if (!tbl._expanded) return
+  // 字段按需加载：展开某张表时才拉该表字段
+  if (tbl._colsLoaded) return
+  loadTableColumns(tbl)
+}
+
+async function loadTableColumns(tbl: any) {
+  tbl._colsLoading = true
+  try {
+    const { getAssetColumns } = await import('@/api/assets')
+    const res = await getAssetColumns(assetId, { table_id: tbl.id, page_size: 9999 })
+    const data = res.data || {}
+    tbl.columns = data.items || []
+    tbl._colsLoaded = true
+  } catch {
+    tbl.columns = []
+  } finally {
+    tbl._colsLoading = false
+  }
+}
+
+/** 展开数据库行：按需加载该库下的表（分页）
+ *  Element Plus 的 expand-change 有两种载荷：
+ *  展开列场景发 (row, expandedRows[])，树形表格发 (row, expanded:boolean)，这里两种都兼容
+ */
+function handleDbExpand(row: any, expanded: any) {
+  const isExpanded = Array.isArray(expanded)
+    ? expanded.some((r: any) => r === row || (r && row && r.db_id === row.db_id))
+    : !!expanded
+  if (!isExpanded) return
+  if (row.tablesLoaded) return
+  loadTablesOfDb(row, 1)
+}
+
+async function loadTablesOfDb(row: any, page: number) {
+  row.tableLoading = true
+  try {
+    const { getAssetTables } = await import('@/api/assets')
+    const res = await getAssetTables(assetId, {
+      database_id: row.db_id,
+      page,
+      page_size: row.tablePageSize,
+    })
+    const data = res.data || {}
+    row.tables = data.items || []
+    row.tableTotal = data.total || 0
+    row.tablePage = page
+    row.tablesLoaded = true
+  } catch {
+    row.tables = []
+  } finally {
+    row.tableLoading = false
   }
 }
 
 async function fetchDatabases() {
   dbLoading.value = true
   try {
-    const { getAssetDatabases, getAssetTables, getAssetColumns } = await import('@/api/assets')
-    // 1. 获取数据库列表
+    const { getAssetDatabases } = await import('@/api/assets')
+    // 只拉数据库列表：表按需展开加载、字段按需展开加载
     const dbRes = await getAssetDatabases(assetId, { page_size: 9999 })
     const dbs = dbRes.data?.items || dbRes.data || []
-    // 2. 获取所有表
-    const tblRes = await getAssetTables(assetId, { page_size: 9999 })
-    const tbls = tblRes.data?.items || tblRes.data || []
-    // 3. 获取所有字段
-    const colRes = await getAssetColumns(assetId, { page_size: 9999 })
-    const colData = colRes.data?.items || colRes.data || []
-    // 4. 组装树形结构
     dbList.value = (Array.isArray(dbs) ? dbs : []).map((db: any) => {
       const dbId = db.id || db.db_id
-      const tblMatch = (Array.isArray(tbls) ? tbls : []).filter((t: any) => t.database_id === dbId)
       return {
         db_id: dbId,
         id: dbId,
         name: db.name || db.database_name,
         type: 'database',
         charset: db.charset || '',
-        tables: tblMatch.map((t: any) => {
-          const colMatch = (Array.isArray(colData) ? colData : []).filter((c: any) => c.table_id === t.id)
-          return {
-            ...t,
-            id: t.id,
-            type: 'table',
-            _expanded: false,
-            columns: colMatch.length ? colMatch : (t.columns || []),
-          }
-        }),
+        table_count: db.table_count || 0,
+        // 表列表：展开该库时按需分页加载
+        tables: [] as any[],
+        tableTotal: 0,
+        tablePage: 1,
+        tablePageSize: tablePageSize.value,
+        tablesLoaded: false,
+        tableLoading: false,
       }
     })
   } finally { dbLoading.value = false }
 }
 
 // ===== 样本数据 =====
-function loadSampleTables() {
-  const db = dbList.value.find(d => d.db_id === sampleDbId.value || d.id === sampleDbId.value)
-  sampleTables.value = db?.tables?.map((t: any) => ({ id: t.id || t.table_id, name: t.name })) || []
+async function loadSampleTables() {
   sampleTableId.value = null
   sampleColumnId.value = null
   samples.value = []
   sampleLoaded.value = false
+  if (!sampleDbId.value) {
+    sampleTables.value = []
+    return
+  }
+  // 该库的全部表（后端已走表结构缓存，此处查询开销很小）
+  try {
+    const { getAssetTables } = await import('@/api/assets')
+    const res = await getAssetTables(assetId, { database_id: sampleDbId.value, page_size: 9999 })
+    const items = res.data?.items || res.data || []
+    sampleTables.value = (Array.isArray(items) ? items : []).map((t: any) => ({ id: t.id || t.table_id, name: t.name }))
+  } catch {
+    sampleTables.value = []
+  }
 }
 
 async function loadSampleColumns() {
   sampleColumnId.value = null
   samples.value = []
   sampleLoaded.value = false
-  if (!sampleTableId.value) return
-  // 从dbList中获取该表的字段
-  for (const db of dbList.value) {
-    const tbl = db.tables?.find((t: any) => t.id === sampleTableId.value)
-    if (tbl) {
-      sampleColumns.value = tbl.columns?.map((c: any) => ({ id: c.id, name: c.name })) || []
-      break
-    }
+  if (!sampleTableId.value) {
+    sampleColumns.value = []
+    return
+  }
+  // 该表的字段（按需加载）
+  try {
+    const { getAssetColumns } = await import('@/api/assets')
+    const res = await getAssetColumns(assetId, { table_id: sampleTableId.value, page_size: 9999 })
+    const items = res.data?.items || res.data || []
+    sampleColumns.value = (Array.isArray(items) ? items : []).map((c: any) => ({ id: c.id, name: c.name }))
+  } catch {
+    sampleColumns.value = []
   }
 }
 

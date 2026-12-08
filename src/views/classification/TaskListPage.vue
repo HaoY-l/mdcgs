@@ -15,7 +15,7 @@
       <el-button type="warning" size="small" @click="handleBatchStop">
         批量停止 ({{ selectedTaskIds.length }})
       </el-button>
-      <el-button type="danger" size="small" @click="handleBatchDelete">
+      <el-button type="danger" size="small" :loading="batchDeleting" :disabled="batchDeleting" @click="handleBatchDelete">
         批量删除 ({{ selectedTaskIds.length }})
       </el-button>
       <span class="batch-tip">已选择 {{ selectedTaskIds.length }} 项</span>
@@ -34,10 +34,14 @@
         </el-table-column>
         <el-table-column label="状态" width="80">
           <template #default="{ row }">
-            <el-tooltip :content="row.error_message || ''" placement="top" :disabled="!row.error_message">
-              <el-tag :type="taskStatusType(row.status)" size="small">
-                <span v-if="row.status === 'running' || row.status === 'processing' || row.status === 'queued'" class="status-spinner" />
-                {{ taskStatusLabel(row.status) }}
+            <el-tooltip
+              :content="row.error_message || (row.queue_stuck ? '排队超时：任务已提交但长时间未被 Worker 执行，请检查 Celery Worker 与 Redis 连接' : '')"
+              placement="top"
+              :disabled="!row.error_message && !row.queue_stuck"
+            >
+              <el-tag :type="row.queue_stuck ? 'danger' : taskStatusType(row.status)" size="small">
+                <span v-if="!row.queue_stuck && (row.status === 'running' || row.status === 'processing' || row.status === 'queued')" class="status-spinner" />
+                {{ row.queue_stuck ? '排队超时' : taskStatusLabel(row.status) }}
               </el-tag>
             </el-tooltip>
           </template>
@@ -46,7 +50,9 @@
           <template #default="{ row }">
             <el-progress v-if="row.status === 'running' || row.status === 'processing'" :percentage="row.progress || 0" :stroke-width="14" style="width: 50px" />
             <span v-else-if="row.status === 'completed'" style="color: var(--success-text)">已完成</span>
-            <span v-else-if="row.status === 'queued'" style="color: var(--info-text)">等待中</span>
+            <span v-else-if="row.status === 'queued'" :style="{ color: row.queue_stuck ? 'var(--danger-text)' : 'var(--info-text)' }">
+              {{ row.queue_stuck ? '等待超时' : '等待中' }}
+            </span>
             <span v-else style="color: var(--info-text)">--</span>
           </template>
         </el-table-column>
@@ -67,7 +73,7 @@
             <el-button v-if="row.status === 'running' || row.status === 'processing' || row.status === 'queued'" link type="warning" size="small" @click="handleStopTask(row)">停止</el-button>
             <el-button v-if="row.status !== 'running' && row.status !== 'processing' && row.status !== 'queued'" link type="primary" size="small" @click="handleViewTask(row)">查看</el-button>
             <el-button link type="primary" size="small" @click="handleEditTask(row)">编辑</el-button>
-            <el-button v-if="row.status !== 'running' && row.status !== 'processing'" link type="danger" size="small" @click="handleDeleteTask(row)">删除</el-button>
+            <el-button v-if="row.status !== 'running' && row.status !== 'processing'" link type="danger" size="small" :loading="deletingTaskIds.includes(row.id)" :disabled="deletingTaskIds.includes(row.id)" @click="handleDeleteTask(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -222,12 +228,17 @@ async function handleStopTask(row: any) {
 }
 
 async function handleDeleteTask(row: any) {
+  if (deletingTaskIds.value.includes(row.id)) return
   try {
     await ElMessageBox.confirm(`确定删除任务 "${row.name}" 吗？`, '提示', { type: 'warning' })
+    deletingTaskIds.value.push(row.id)
     await deleteTask(row.id)
     ElMessage.success('已删除')
     fetchTasks()
-  } catch {}
+  } catch {
+  } finally {
+    deletingTaskIds.value = deletingTaskIds.value.filter((id: number) => id !== row.id)
+  }
 }
 
 // ===== 批量操作 =====
@@ -304,6 +315,10 @@ async function handleBatchStop() {
   } catch {}
 }
 
+const deletingTaskIds = ref<number[]>([])
+
+const batchDeleting = ref(false)
+
 async function handleBatchDelete() {
   try {
     const names = selectedTasks.value.map(t => `"${t.name}"`).join('、')
@@ -318,6 +333,7 @@ async function handleBatchDelete() {
       }
     )
 
+    batchDeleting.value = true
     let deletedCount = 0
     let runningSkipped = 0
     for (const row of selectedTasks.value) {
@@ -334,6 +350,7 @@ async function handleBatchDelete() {
       await new Promise(r => setTimeout(r, 300))
     }
 
+    batchDeleting.value = false
     let msg = ''
     if (deletedCount > 0) msg += `已删除 ${deletedCount} 个任务`
     if (runningSkipped > 0) msg += (msg ? '；' : '') + `${runningSkipped} 个正在运行的任务跳过删除`

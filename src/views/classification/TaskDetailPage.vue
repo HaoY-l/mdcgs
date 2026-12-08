@@ -428,8 +428,8 @@
               <el-option label="系统分类确认" value="system" />
               <el-option label="AI分类确认" value="ai" />
             </el-select>
-            <el-button size="small" type="success" @click="handleBatchConfirm">批量确认</el-button>
-            <el-button size="small" type="warning" @click="handleBatchChange">批量变更</el-button>
+            <el-button size="small" type="success" @click="handleBatchConfirm" :loading="batchOperating" :disabled="batchOperating">批量确认</el-button>
+            <el-button size="small" type="warning" @click="handleBatchChange" :loading="batchOperating" :disabled="batchOperating">批量变更</el-button>
           </div>
           <div class="pagination-wrapper" v-if="columnTotal > 0">
             <el-pagination
@@ -437,7 +437,7 @@
               :page-size="columnPageSize"
               :total="columnTotal"
               layout="total, sizes, prev, pager, next, jumper"
-              :page-sizes="[10, 20, 50, 100]"
+              :page-sizes="[10, 20, 50, 100, 500, 1000]"
               @size-change="handleColumnSizeChange"
               @current-change="handleColumnPageChange"
             />
@@ -767,6 +767,7 @@ import {
   getTaskProgress,
   getTaskTables,
   getTaskColumns,
+  getTaskFilterOptions,
   getColumnResult,
   getColumnSample,
   confirmResult,
@@ -1277,6 +1278,8 @@ const showConfirmDialog = ref(false)
 const confirmDialogRow = ref<any>(null)
 const confirmDialogSelected = ref<'system' | 'ai'>('system')
 const batchConfirmSource = ref<'system' | 'ai'>('system')
+// 批量操作进行中（大批量时耗时较长，防止重复点击）
+const batchOperating = ref(false)
 // 弹窗显示哪些选项：'both'/'system'/'ai'
 const confirmDialogShowSource = ref<'both' | 'system' | 'ai'>('both')
 // 双击确认是否跳过弹窗确认
@@ -1347,6 +1350,7 @@ async function handleBatchConfirm() {
   if (confirmable.length < selectedColumns.value.length) {
     ElMessage.warning(`已过滤 ${selectedColumns.value.length - confirmable.length} 个已确认的字段`)
   }
+  batchOperating.value = true
   try {
     const fields = confirmable.map((c: any) => ({
       asset_id: c.asset_id,
@@ -1361,9 +1365,11 @@ async function handleBatchConfirm() {
       ElMessage.error(res?.message || '批量确认失败')
     }
     selectedColumns.value = []
-    fetchColumns()
+    await fetchColumns()
   } catch (err: any) {
     ElMessage.error(err?.message || '批量确认失败')
+  } finally {
+    batchOperating.value = false
   }
 }
 
@@ -1385,91 +1391,59 @@ async function handleBatchChange() {
   ElMessage.info('请在变更弹窗中选择目标类型')
 }
 
+// 筛选选项（任务内固定，只加载一次）
+const columnFilterOptionsLoaded = ref(false)
+
+async function ensureColumnFilterOptions(force: boolean = false) {
+  if (columnFilterOptionsLoaded.value && !force) return
+  try {
+    const res = await getTaskFilterOptions(taskId)
+    const d: any = res.data || {}
+    assetOptions.value = d.assets || []
+    databasesByAsset.value = d.databases_by_asset || {}
+    tablesByDatabase.value = d.tables_by_database || {}
+
+    // 全量库/表列表（级联未命中时的回退值）
+    const allDbs = new Set<string>()
+    for (const list of Object.values(databasesByAsset.value)) {
+      for (const x of list as string[]) allDbs.add(x)
+    }
+    const allTbls = new Set<string>()
+    for (const list of Object.values(tablesByDatabase.value)) {
+      for (const x of list as string[]) allTbls.add(x)
+    }
+    databaseOptions.value = Array.from(allDbs).sort()
+    tableOptions.value = Array.from(allTbls).sort()
+
+    systemTypeOptions.value = d.system_types || []
+    manualTypeOptions.value = d.manual_types || []
+    columnFilterOptionsLoaded.value = true
+  } catch {
+    /* 忽略：筛选项加载失败不影响列表展示 */
+  }
+}
+
+/** AI 类型选项从当前页数据提取（AI 分类未启用时为空） */
+function updateAiTypeOptions(rows: any[]) {
+  const aiTypeMap = new Map<string, string>()  // key=显示名, value=原始JSON, 去重
+  for (const c of rows) {
+    if (c.ai_category) {
+      const display = getDisplayAiCategory(c.ai_category)
+      if (!aiTypeMap.has(display)) {
+        aiTypeMap.set(display, c.ai_category)
+      }
+    }
+  }
+  aiCategoryOptions.value = Array.from(aiTypeMap.values()).sort()
+}
+
 async function fetchColumns() {
   columnsLoading.value = true
   try {
-    // 先用大page_size获取全部数据用于提取筛选选项
-    const allParams: Record<string, any> = { page: 1, page_size: 5000 }
-    if (columnKeyword.value.trim()) allParams.keyword = columnKeyword.value.trim()
-    if (columnAssetFilter.value) allParams.asset_name = columnAssetFilter.value
-    if (columnDatabaseFilter.value) allParams.database_name = columnDatabaseFilter.value
-    if (columnTableFilter.value) allParams.table_name = columnTableFilter.value
-    if (columnNameFilter.value.trim()) allParams.column_name = columnNameFilter.value.trim()
-    if (commentFilter.value.trim()) allParams.comment = commentFilter.value.trim()
-    if (isSensitiveFilter.value) allParams.is_sensitive = isSensitiveFilter.value
-    if (isMaskedFilter.value) allParams.is_masked = isMaskedFilter.value
-    if (isEncryptedFilter.value) allParams.is_encrypted = isEncryptedFilter.value
-    if (manualTypeStatus.value) allParams.manual_type_status = manualTypeStatus.value
-    if (manualTypeInput.value.trim()) allParams.manual_type_input = manualTypeInput.value.trim()
-    if (systemTypeStatus.value) allParams.system_type_status = systemTypeStatus.value
-    if (systemTypeInput.value.trim()) allParams.system_type_input = systemTypeInput.value.trim()
-    if (aiTypeStatus.value) allParams.ai_type_status = aiTypeStatus.value
-    if (aiTypeInput.value.trim()) allParams.ai_type_input = aiTypeInput.value.trim()
-    if (levelFilter.value) allParams.level_filter = levelFilter.value
+    // 筛选选项由独立接口提供（任务内固定，与翻页/筛选无关，无需每次重取）
+    await ensureColumnFilterOptions()
 
-    const allRes = await getTaskColumns(taskId, allParams)
-    const allData = allRes.data?.items || allRes.data || []
-
-    // 提取筛选选项（去重）并构建级联关系
-    const assets = new Set<string>()
-    const databases = new Set<string>()
-    const tables = new Set<string>()
-    const dbByAsset: Record<string, Set<string>> = {}
-    const tblByDb: Record<string, Set<string>> = {}
-
-    for (const c of allData) {
-      const asset = c.asset_name || ''
-      const db = c.database_name || ''
-      const tbl = c.table_name || ''
-
-      if (asset) assets.add(asset)
-      if (db) databases.add(db)
-      if (tbl) tables.add(tbl)
-
-      if (asset && db) {
-        if (!dbByAsset[asset]) dbByAsset[asset] = new Set()
-        dbByAsset[asset].add(db)
-      }
-
-      if (db && tbl) {
-        if (!tblByDb[db]) tblByDb[db] = new Set()
-        tblByDb[db].add(tbl)
-      }
-    }
-
-    assetOptions.value = Array.from(assets).sort()
-    databaseOptions.value = Array.from(databases).sort()
-    tableOptions.value = Array.from(tables).sort()
-
-    databasesByAsset.value = {}
-    for (const [asset, dbs] of Object.entries(dbByAsset)) {
-      databasesByAsset.value[asset] = Array.from(dbs).sort()
-    }
-
-    tablesByDatabase.value = {}
-    for (const [db, tbls] of Object.entries(tblByDb)) {
-      tablesByDatabase.value[db] = Array.from(tbls).sort()
-    }
-
-    // 提取系统类型/AI类型/人工类型的选项（用API原始字段名）
-    const sysTypes = new Set<string>()
-    const aiTypeMap = new Map<string, string>()  // key=显示名, value=原始JSON, 去重
-    const manTypes = new Set<string>()
-    for (const c of allData) {
-      if (c.data_type_name) sysTypes.add(c.data_type_name)
-      if (c.ai_category) {
-        const display = getDisplayAiCategory(c.ai_category)
-        if (!aiTypeMap.has(display)) {
-          aiTypeMap.set(display, c.ai_category)
-        }
-      }
-      if (c.data_type_name_manual) manTypes.add(c.data_type_name_manual)
-    }
-    systemTypeOptions.value = Array.from(sysTypes).sort()
-    aiCategoryOptions.value = Array.from(aiTypeMap.values()).sort()
-    manualTypeOptions.value = Array.from(manTypes).sort()
-
-    // 再获取当前分页数据用于显示
+    // 获取当前分页数据用于显示
     const params: Record<string, any> = { page: columnPage.value, page_size: columnPageSize.value }
     if (columnKeyword.value.trim()) params.keyword = columnKeyword.value.trim()
     if (columnAssetFilter.value) params.asset_name = columnAssetFilter.value
@@ -1511,6 +1485,9 @@ async function fetchColumns() {
       encrypted: col.is_encrypted,
       locked: col.is_locked,
     }))
+
+    // AI 类型选项从当前页提取（筛选项接口不返回 AI 类型）
+    updateAiTypeOptions(columns.value)
   } finally {
     columnsLoading.value = false
   }
@@ -2073,6 +2050,13 @@ onUnmounted(() => {
 <style scoped>
 .info-card {
   margin-bottom: 0;
+}
+
+/* 字段结果表渲染优化：单页 500/1000 行时，让浏览器跳过屏幕外行的布局与绘制
+   （content-visibility 为浏览器原生渲染虚拟化，不改动表格结构与交互） */
+:deep(.el-table__body tr.el-table__row) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
 }
 
 .info-bar {

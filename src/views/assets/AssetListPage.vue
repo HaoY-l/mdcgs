@@ -335,7 +335,12 @@ async function fetchFilterOptions() {
 }
 
 function getUpdateStatusText(row: any): string {
-  if (row.update_status === 'updating') return '更新中'
+  if (row.update_status === 'updating') {
+    const p = row.update_progress
+    if (p && typeof p.percent === 'number') return `更新中 ${p.percent}%`
+    return '更新中'
+  }
+  if (row.update_status === 'queued') return '排队中'
   if (row.update_status === 'failed') return '更新失败'
   if (row.last_update_time) return '已更新'
   return '未更新'
@@ -343,6 +348,7 @@ function getUpdateStatusText(row: any): string {
 
 function getUpdateStatusType(row: any): 'success' | 'warning' | 'danger' | 'info' {
   if (row.update_status === 'updating') return 'warning'
+  if (row.update_status === 'queued') return 'warning'
   if (row.update_status === 'failed') return 'danger'
   if (row.last_update_time) return 'success'
   return 'info'
@@ -618,11 +624,11 @@ async function handleSave() {
     data.schedule_week_days = undefined as any
     data.schedule_month_day = undefined as any
     if (isEdit.value && editId.value) {
-      await updateAsset(editId.value, data)
-      ElMessage.success('更新成功')
+      const res: any = await updateAsset(editId.value, data)
+      ElMessage.success(res?.message || '更新成功')
     } else {
-      await createAsset(data)
-      ElMessage.success('创建成功')
+      const res: any = await createAsset(data)
+      ElMessage.success(res?.message || '创建成功')
     }
     showDialog.value = false; fetchAssets()
   } finally { submitting.value = false }

@@ -54,10 +54,6 @@ export async function getTaskProgress(id: number) {
 
 // ===== 任务结果 - 表级 =====
 
-export async function getTaskResults(taskId: number, params: Record<string, any> = {}) {
-  return client.get(`/classification-tasks/${taskId}/results`, { params })
-}
-
 export async function getTaskTables(taskId: number, params: Record<string, any> = {}) {
   return client.get(`/classification-tasks/${taskId}/results/tables`, { params })
 }
@@ -65,6 +61,13 @@ export async function getTaskTables(taskId: number, params: Record<string, any> 
 export async function getTaskColumns(taskId: number, params: Record<string, any> = {}) {
   const queryParams = { ...params }
   return client.get(`/classification-tasks/${taskId}/results/columns`, { params: queryParams })
+}
+
+/**
+ * 获取字段结果列表的筛选项（资产/库/表级联 + 类型）
+ */
+export async function getTaskFilterOptions(taskId: number) {
+  return client.get(`/classification-tasks/${taskId}/results/filter-options`)
 }
 
 // ===== 单字段操作（使用元数据键定位） =====
@@ -190,12 +193,6 @@ export async function compareHistory(taskId: number, historyId1: number, history
   return client.get(`/classification-tasks/${taskId}/history/compare`, {
     params: { id1: historyId1, id2: historyId2 },
   })
-}
-
-// ===== AI 分类 =====
-
-export async function aiClassify(taskId: number) {
-  return client.post(`/classification-tasks/${taskId}/ai-classify`)
 }
 
 // ===== 样本数据 =====

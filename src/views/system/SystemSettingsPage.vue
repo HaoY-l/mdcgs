@@ -1950,7 +1950,7 @@ async function loadAiConfigs() {
       getAiKnowledge(),
     ])
     aiEnabled.value = settingsRes.data?.ai_enabled === 'true'
-    onlyTemplateCategories.value = settingsRes.data?.only_template_categories !== 'false'
+    onlyTemplateCategories.value = settingsRes.data?.only_template_categories === 'true'
     // 从全局设置读取 classify_sources
     const sources = settingsRes.data?.classify_sources || 'column_name,column_comment'
     classifySourcesList.value = sources.split(',').map((s: string) => s.trim())

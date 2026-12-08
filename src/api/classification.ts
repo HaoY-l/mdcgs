@@ -71,10 +71,6 @@ export async function deleteDataType(templateId: number, typeId: number) {
   return client.delete(`/templates/${templateId}/data-types/${typeId}`)
 }
 
-export async function associateFeature(templateId: number, typeId: number, data: Record<string, any>) {
-  return client.post(`/templates/${templateId}/data-types/${typeId}/features`, data)
-}
-
 // ===== 数据特征 =====
 export async function getFeatures(templateId: number, params: Record<string, any> = {}) {
   return client.get(`/templates/${templateId}/features`, { params })
@@ -90,14 +86,6 @@ export async function updateFeature(templateId: number, featureId: number, data:
 
 export async function deleteFeature(templateId: number, featureId: number) {
   return client.delete(`/templates/${templateId}/features/${featureId}`)
-}
-
-export async function validateFeature(templateId: number, featureId: number) {
-  return client.post(`/templates/${templateId}/features/${featureId}/validate`)
-}
-
-export async function getFeatureDictionaries(templateId: number, featureId: number) {
-  return client.get(`/templates/${templateId}/features/${featureId}/dictionaries`)
 }
 
 // ===== 特征目录 =====
@@ -117,39 +105,6 @@ export async function deleteFeatureDirectory(templateId: number, dirId: number) 
   return client.delete(`/templates/${templateId}/feature-directories/${dirId}`)
 }
 
-// ===== 数据字典 =====
-export async function getDictionaries(templateId: number, params: Record<string, any> = {}) {
-  return client.get(`/templates/${templateId}/dictionaries`, { params })
-}
-
-export async function createDictionary(templateId: number, data: Record<string, any>) {
-  return client.post(`/templates/${templateId}/dictionaries`, data)
-}
-
-export async function updateDictionary(templateId: number, dictId: number, data: Record<string, any>) {
-  return client.put(`/templates/${templateId}/dictionaries/${dictId}`, data)
-}
-
-export async function deleteDictionary(templateId: number, dictId: number) {
-  return client.delete(`/templates/${templateId}/dictionaries/${dictId}`)
-}
-
-export async function getDictionaryValues(templateId: number, dictId: number) {
-  return client.get(`/templates/${templateId}/dictionaries/${dictId}/values`)
-}
-
-export async function createDictionaryValue(templateId: number, dictId: number, data: Record<string, any>) {
-  return client.post(`/templates/${templateId}/dictionaries/${dictId}/values`, data)
-}
-
-export async function updateDictionaryValue(templateId: number, dictId: number, valId: number, data: Record<string, any>) {
-  return client.put(`/templates/${templateId}/dictionaries/${dictId}/values/${valId}`, data)
-}
-
-export async function deleteDictionaryValue(templateId: number, dictId: number, valId: number) {
-  return client.delete(`/templates/${templateId}/dictionaries/${dictId}/values/${valId}`)
-}
-
 // ===== 数据分级 =====
 export async function getLevels() {
   return client.get('/levels')
@@ -161,22 +116,6 @@ export async function updateLevel(id: number, data: Record<string, any>) {
 
 export async function deleteLevel(id: number) {
   return client.delete(`/levels/${id}`)
-}
-
-export async function setLevelPriority(data: Record<string, any>) {
-  return client.put('/levels/priority', data)
-}
-
-export async function setLevelActive(id: number, isActive: boolean) {
-  return client.patch(`/levels/${id}/active`, { is_active: isActive ? 1 : 0 })
-}
-
-export async function enableRestrictedLevel(data: Record<string, any>) {
-  return client.post('/levels/restricted/enable', data)
-}
-
-export async function disableRestrictedLevel() {
-  return client.post('/levels/restricted/disable')
 }
 
 // ===== 脱敏规则 =====

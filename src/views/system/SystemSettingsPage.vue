@@ -371,6 +371,24 @@
                   </div>
                 </el-form-item>
                 <el-form-item label="模型名称" required>
+                  <template #label>
+                    <span class="ai-field-label">
+                      模型名称
+                      <el-tooltip placement="top" :enterable="false">
+                        <template #content>
+                          <div class="ai-model-tip">
+                            <p>模型名本身带 <b>/</b> 时，必须手动加上 LiteLLM 的<b>请求通道前缀</b>，否则请求会报
+                              <b>LLM Provider NOT provided</b>（LiteLLM 会把斜杠前那段当成厂商通道，但它不认识）。</p>
+                            <p><b>举例</b>：SiliconFlow 的模型标识本身就带斜杠 ——</p>
+                            <p class="ai-model-tip-eg">❌ deepseek-ai/DeepSeek-V4-Flash</p>
+                            <p class="ai-model-tip-eg">✅ openai/deepseek-ai/DeepSeek-V4-Flash</p>
+                            <p>模型名<b>不含</b>斜杠时（如 Qwen3.8-27B），系统会按上方 Provider 自动补前缀，无需手写。</p>
+                          </div>
+                        </template>
+                        <el-icon class="ai-field-label-icon"><QuestionFilled /></el-icon>
+                      </el-tooltip>
+                    </span>
+                  </template>
                   <div style="display: flex; gap: 8px; width: 100%">
                     <el-select
                       v-model="configForm.model_name"
@@ -2453,6 +2471,36 @@ watch(() => route.query.tab, () => {
   color: var(--fg-subtle);
   line-height: 1.6;
   margin-top: 4px;
+}
+/* 模型名称 label 右侧的说明图标 */
+.ai-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ai-field-label-icon {
+  color: var(--fg-subtle);
+  font-size: 14px;
+  cursor: help;
+}
+.ai-field-label-icon:hover {
+  color: var(--accent-solid);
+}
+/* 模型名称说明的浮层内容 */
+.ai-model-tip {
+  max-width: 380px;
+  line-height: 1.7;
+  font-size: 12px;
+}
+.ai-model-tip p {
+  margin: 0 0 4px;
+}
+.ai-model-tip p:last-child {
+  margin-bottom: 0;
+}
+.ai-model-tip-eg {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  opacity: 0.85;
 }
 .ai-option-api {
   color: var(--fg-subtle);

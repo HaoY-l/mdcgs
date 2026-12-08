@@ -39,6 +39,14 @@ export async function getDirectory(params: Record<string, any> = {}) {
   return client.get('/directory', { params })
 }
 
+/**
+ * 数据目录导出（CSV 流式下载）
+ * 后端直接生成 CSV 流，避免全表数据进内存；导出列与顺序由后端维护。
+ */
+export async function exportDirectory(params: Record<string, any> = {}) {
+  return client.get('/directory/export', { params, responseType: 'blob' })
+}
+
 // ===== 文件目录 =====
 export async function getFileDirectory(params: Record<string, any> = {}) {
   return client.get('/file-directory/entries', { params })

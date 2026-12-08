@@ -1083,13 +1083,16 @@ function getLevelOrder(level: string): number {
 // ===== 数据获取 =====
 // 分页获取所有字段，前端过滤出已分级的
 async function fetchDirectoryForEvaluation() {
+  // 数量分级只需要「有 level 的字段」。用 has_level=1 让后端在 SQL 层过滤，
+  // 避免为了几百条已分级字段把整个数据目录（10w+ 行）分页拉完 ——
+  // 那会触发上千次深翻页查询，耗时可达数小时。
   const allItems: any[] = []
   let page = 1
   const pageSize = 100
   let hasMore = true
 
   while (hasMore) {
-    const res = await getDirectory({ page, page_size: pageSize })
+    const res = await getDirectory({ page, page_size: pageSize, has_level: 1 })
     const items = res.data?.items || res.data || []
     allItems.push(...items)
     if (!items || items.length < pageSize) {
@@ -1099,7 +1102,7 @@ async function fetchDirectoryForEvaluation() {
     }
   }
 
-  // 前端过滤：只保留有 level 的字段
+  // 前端再过滤一次（防御性：确保只保留有 level 的字段）
   return allItems.filter((item: any) => item.level)
 }
 

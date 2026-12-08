@@ -37,15 +37,6 @@
             </el-tag>
           </el-tooltip>
         </div>
-        <div class="info-item">
-          <span class="info-label">进度</span>
-          <el-progress
-            :percentage="taskDetail.progress || 0"
-            :stroke-width="18"
-            :text-inside="true"
-            style="width: 200px"
-          />
-        </div>
         <div class="info-item" v-if="taskDetail.current_step">
           <span class="info-label">当前步骤</span>
           <span class="info-value">{{ taskDetail.current_step }}</span>
@@ -61,11 +52,11 @@
           <span class="stat-label">已处理</span>
         </div>
         <div class="stat-item">
-          <span class="stat-value">{{ taskStats.sensitive_tables ?? 0 }}</span>
+          <span class="stat-value">{{ statsData.sensitive_tables ?? 0 }}</span>
           <span class="stat-label">敏感表</span>
         </div>
         <div class="stat-item">
-          <span class="stat-value">{{ taskStats.classified_fields ?? 0 }}</span>
+          <span class="stat-value">{{ statsData.classified_fields ?? 0 }}</span>
           <span class="stat-label">已分类字段</span>
         </div>
       </div>
@@ -152,7 +143,7 @@
               clearable
               size="small"
               style="width: 140px; margin-right: 8px"
-              @input="resetColumnFilter"
+              @input="debouncedResetColumnFilter"
             />
             <el-select
               v-model="columnAssetFilter"
@@ -208,7 +199,7 @@
               clearable
               size="small"
               style="width: 120px; margin-right: 8px"
-              @input="resetColumnFilter"
+              @input="debouncedResetColumnFilter"
             />
             <el-input
               v-model="commentFilter"
@@ -216,7 +207,7 @@
               clearable
               size="small"
               style="width: 120px; margin-right: 8px"
-              @input="resetColumnFilter"
+              @input="debouncedResetColumnFilter"
             />
             <el-select
               v-model="isSensitiveFilter"
@@ -764,7 +755,6 @@ import { ElMessage, ElMessageBox, type TabPaneName } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import {
   getTaskDetail,
-  getTaskProgress,
   getTaskTables,
   getTaskColumns,
   getTaskFilterOptions,
@@ -1127,7 +1117,6 @@ async function handleChangeEncrypt(row: any, typeName: string) {
 }
 
 // 定时刷新
-let progressTimer: number | null = null
 
 async function fetchTaskDetail() {
   loading.value = true
@@ -1136,8 +1125,7 @@ async function fetchTaskDetail() {
     taskDetail.value = res.data || {}
     taskStats.total_tables = res.data?.total_tables ?? 0
     taskStats.processed_tables = res.data?.processed_tables ?? 0
-    taskStats.sensitive_tables = res.data?.sensitive_tables ?? 0
-    taskStats.classified_fields = res.data?.classified_fields ?? 0
+    // 敏感表数/已分类字段由 /statistics 提供（详情接口不再做实时统计）
     return res.data
   } finally {
     loading.value = false
@@ -1513,6 +1501,17 @@ function resetColumnFilter() {
   fetchColumns()
 }
 
+// 文本输入框防抖：原来 @input 每敲一个字符就发一次请求（10w 字段量级下每次 300~700ms，
+// 敲几个字符就并发发几个请求，还会抢数据库连接池）
+let _columnFilterTimer: number | null = null
+function debouncedResetColumnFilter() {
+  if (_columnFilterTimer) clearTimeout(_columnFilterTimer)
+  _columnFilterTimer = window.setTimeout(() => {
+    _columnFilterTimer = null
+    resetColumnFilter()
+  }, 400)
+}
+
 const changing = ref(false)
 const changeForm = reactive({
   asset_id: null as number | null,
@@ -1813,6 +1812,7 @@ const statsData = reactive({
   total_fields: 0,
   classified_fields: 0,
   sensitive_fields: 0,
+  sensitive_tables: 0,
   sensitive_ratio: '0%',
 })
 let chartInstance1: echarts.ECharts | null = null
@@ -1830,6 +1830,7 @@ async function fetchStatistics() {
     statsData.total_fields = stats.total_fields || 0
     statsData.classified_fields = stats.classified_fields || 0
     statsData.sensitive_fields = stats.sensitive_fields || 0
+    statsData.sensitive_tables = stats.sensitive_tables || 0
     statsData.sensitive_ratio = stats.sensitive_ratio || '0%'
     await nextTick()
     renderCharts()
@@ -1984,32 +1985,6 @@ function goBack() {
   router.push('/classification/tasks')
 }
 
-// 轮询进度
-function startProgressPolling() {
-  if (progressTimer) clearInterval(progressTimer)
-  progressTimer = window.setInterval(async () => {
-    if (taskDetail.value?.status === 'running') {
-      try {
-        const res = await getTaskProgress(taskId)
-        if (res.data) {
-          taskDetail.value.progress = res.data.progress ?? taskDetail.value.progress
-          taskDetail.value.current_step = res.data.current_step ?? taskDetail.value.current_step
-          taskStats.total_tables = res.data.total_tables ?? taskStats.total_tables
-          taskStats.processed_tables = res.data.processed_tables ?? taskStats.processed_tables
-          taskStats.sensitive_tables = res.data.sensitive_tables ?? taskStats.sensitive_tables
-          taskStats.classified_fields = res.data.classified_fields ?? taskStats.classified_fields
-          if (res.data.status && res.data.status !== 'running') {
-            taskDetail.value.status = res.data.status
-            fetchTaskDetail()
-          }
-        }
-      } catch {
-        // ignore polling errors
-      }
-    }
-  }, 5000)
-}
-
 async function refreshAll() {
   await Promise.all([
     fetchTaskDetail(), fetchTables(), fetchColumns(),
@@ -2035,13 +2010,14 @@ onMounted(async () => {
     loadLevelColors(),
     // 首次加载当前标签页的数据
     fetchTables(),
+    // 顶部信息栏的「敏感表数 / 已分类字段」来自统计接口（详情接口不再做实时统计）
+    fetchStatistics(),
   ])
-  startProgressPolling()
 })
 
 onUnmounted(() => {
   stopThemeWatch?.()
-  if (progressTimer) clearInterval(progressTimer)
+  if (_columnFilterTimer) clearTimeout(_columnFilterTimer)
   if (chartInstance1) chartInstance1.dispose()
   if (chartInstance2) chartInstance2.dispose()
 })

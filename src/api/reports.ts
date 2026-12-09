@@ -4,40 +4,12 @@ import client from './client'
 
 export type ReportType =
   | 'classification_catalog'
-  | 'change_log'
-  | 'pia'
-  | 'annual_security'
-  | 'important_data'
-  | 'audit_summary'
   | 'data_security_risk'
 
-export type ReportFormat = 'pdf' | 'excel' | 'html' | 'word'
+/** 报告中心统一输出 Word 格式 */
+export type ReportFormat = 'word'
 
 export type ReportStatus = 'pending' | 'generating' | 'completed' | 'failed'
-
-export interface ReportItem {
-  id: number
-  report_no: string
-  title?: string
-  task_name: string
-  task_id: number
-  report_type: ReportType
-  file_format: ReportFormat
-  status: ReportStatus
-  file_size?: number
-  file_path?: string
-  description?: string
-  generated_at?: string
-  created_at: string
-  updated_at?: string
-  generated_by?: string
-  error_message?: string
-}
-
-export interface ReportDetail extends ReportItem {
-  summary?: Record<string, any>
-  content?: string
-}
 
 export interface ReportTypeOption {
   value: string
@@ -46,38 +18,14 @@ export interface ReportTypeOption {
   file_formats: string[]
 }
 
-export interface ReportStats {
-  total: number
-  completed: number
-  generating: number
-  failed: number
-  pending: number
-}
-
-export interface GenerateReportDTO {
-  report_type: ReportType
-  file_format?: ReportFormat
-  title?: string
-  description?: string
-  start_date?: string
-  end_date?: string
-  mask_file_content?: boolean  // 文件数据是否脱敏
-}
-
-export interface GenerateResult {
-  id: number
-  report_no: string
-  status: ReportStatus
-  message: string
-}
-
 export interface PreviewData {
   id: number
   report_no: string
   title?: string
   task_name?: string
   report_type: string
-  html_content?: string | null
+  file_format?: string
+  file_size?: number
   summary?: Record<string, any>
   generated_at?: string
   status: ReportStatus
@@ -97,44 +45,17 @@ async function get<T>(url: string, params?: Record<string, any>): Promise<T> {
   return (res as any).data as T
 }
 
-async function post<T>(url: string, data?: Record<string, any>): Promise<T> {
-  const res = await client.post(url, data)
-  if ((res as any).code !== 0) {
-    throw new Error((res as any).message || '请求失败')
-  }
-  return (res as any).data as T
-}
-
 // ===== API 方法 =====
-
-export async function getReports(params: Record<string, any> = {}) {
-  return get<{ items: ReportItem[]; total: number }>('/reports', params)
-}
-
-export async function getReportDetail(id: number) {
-  return get<ReportDetail>(`/reports/${id}`)
-}
 
 export async function getReportTypes() {
   return get<ReportTypeOption[]>('/reports/types')
-}
-
-export async function getReportStats(params: Record<string, any> = {}) {
-  return get<ReportStats>('/reports/stats', params)
-}
-
-export async function generateReport(data: GenerateReportDTO) {
-  return post<GenerateResult>('/reports/generate', data)
-}
-
-export async function getReportStatus(id: number) {
-  return get<{ id: number; status: string; error_message?: string; file_path?: string }>(`/reports/${id}/status`)
 }
 
 export async function previewReport(id: number) {
   return get<PreviewData>(`/reports/${id}/preview`)
 }
 
+/** 删除已生成的报告记录 */
 export async function deleteReport(id: number) {
   const res = await client.delete(`/reports/${id}`)
   if ((res as any).code !== 0) {
@@ -153,7 +74,7 @@ export async function downloadReport(id: number): Promise<void> {
     throw new Error(`下载失败: ${response.status}`)
   }
   const contentDisposition = response.headers.get('content-disposition') || ''
-  let fileName = `report_${id}.pdf`
+  let fileName = `report_${id}.docx`
   // 优先按 RFC 5987 解析 filename*=utf-8''%E7%80%9A...，
   // 直接用 filename[^;=]*= 会把 "utf-8''" 当成文件名的一部分（导致下载名多出 utf-8 前缀）
   const starMatch = contentDisposition.match(/filename\*\s*=\s*[^']*'[^']*'([^;\n]+)/i)

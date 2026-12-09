@@ -1,10 +1,7 @@
 <template>
-  <PageShell title="报告中心" description="数据分类分级合规报告与数据安全风险评估报告生成与管理">
+  <PageShell title="报告中心" description="各类数据安全报告的生成与管理">
 
-    <el-tabs v-model="activeTab" class="report-tabs">
-      <el-tab-pane label="数据分类分级报告" name="classification">
-
-    <!-- 统计卡片 -->
+    <!-- ============ 统计卡片 ============ -->
     <div class="stats-row">
       <div class="stat-card">
         <div class="stat-icon total"><el-icon :size="22"><Document /></el-icon></div>
@@ -17,7 +14,7 @@
         <div class="stat-icon completed"><el-icon :size="22"><CircleCheck /></el-icon></div>
         <div class="stat-info">
           <div class="stat-value">{{ stats.completed }}</div>
-          <div class="stat-label">已完成</div>
+          <div class="stat-label">已生成</div>
         </div>
       </div>
       <div class="stat-card">
@@ -28,24 +25,31 @@
         </div>
       </div>
       <div class="stat-card">
+        <div class="stat-icon draft"><el-icon :size="22"><EditPen /></el-icon></div>
+        <div class="stat-info">
+          <div class="stat-value">{{ stats.draft }}</div>
+          <div class="stat-label">草稿</div>
+        </div>
+      </div>
+      <div class="stat-card">
         <div class="stat-icon failed"><el-icon :size="22"><CircleClose /></el-icon></div>
         <div class="stat-info">
           <div class="stat-value">{{ stats.failed }}</div>
-          <div class="stat-label">失败</div>
+          <div class="stat-label">生成失败</div>
         </div>
       </div>
     </div>
 
-    <!-- 操作栏 -->
+    <!-- ============ 操作栏 ============ -->
     <div class="action-bar">
       <div class="filter-group">
         <el-input
           v-model="filters.keyword"
           placeholder="报告编号 / 标题"
           clearable
-          style="width: 200px"
-          @clear="fetchReports"
-          @keyup.enter="fetchReports"
+          style="width: 220px"
+          @clear="fetchList"
+          @keyup.enter="fetchList"
         >
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
@@ -54,11 +58,11 @@
           v-model="filters.report_type"
           placeholder="报告类型"
           clearable
-          style="width: 180px"
-          @change="fetchReports"
+          style="width: 220px"
+          @change="fetchList"
         >
           <el-option
-            v-for="t in reportTypeOptions"
+            v-for="t in reportTypes"
             :key="t.value"
             :label="t.label"
             :value="t.value"
@@ -69,643 +73,368 @@
           v-model="filters.status"
           placeholder="状态"
           clearable
-          style="width: 130px"
-          @change="fetchReports"
+          style="width: 140px"
+          @change="fetchList"
         >
+          <el-option label="草稿" value="draft" />
           <el-option label="已完成" value="completed" />
           <el-option label="生成中" value="generating" />
-          <el-option label="失败" value="failed" />
-          <el-option label="待处理" value="pending" />
+          <el-option label="生成失败" value="failed" />
+          <el-option label="待生成" value="pending" />
         </el-select>
       </div>
 
-      <div class="action-group">
-        <el-button size="small" @click="resetFilters">重置</el-button>
-        <el-button type="primary" size="small" @click="fetchReports">
-          <el-icon style="margin-right: 4px"><Search /></el-icon>搜索
-        </el-button>
-        <el-button type="primary" size="small" @click="openGenerateDialog">
-          <el-icon style="margin-right: 4px"><Plus /></el-icon>生成报告
-        </el-button>
-      </div>
+      <el-button type="primary" @click="openCreateDialog">
+        <el-icon style="margin-right: 4px"><Plus /></el-icon>新建报告
+      </el-button>
     </div>
 
-    <!-- 报告列表 -->
+    <!-- ============ 报告列表 ============ -->
     <DataTable
-      :data="reportList"
-      :loading="loading"
-      :total="pagination.total"
-      :current-page="pagination.page"
-      :page-size="pagination.pageSize"
-      @page-change="handlePageChange"
+      :data="list"
+      :loading="listLoading"
+      :total="total"
+      :current-page="page"
+      :page-size="pageSize"
+      @page-change="onPageChange"
     >
-      <el-table-column prop="report_no" label="报告编号" min-width="160">
+      <el-table-column prop="report_no" label="报告编号" min-width="175" />
+      <el-table-column prop="report_type_label" label="报告类型" min-width="170">
         <template #default="{ row }">
-          <div class="report-no-cell">
-            <span class="report-no">{{ row.report_no }}</span>
-          </div>
+          <el-tag size="small" effect="plain" type="info">{{ (row as CenterReportRow).report_type_label }}</el-tag>
         </template>
       </el-table-column>
-
-      <el-table-column label="报告类型" min-width="160">
-        <template #default="{ row }">
-          <span class="report-type-tag">{{ getTypeLabel(row.report_type) }}</span>
-        </template>
-      </el-table-column>
-
       <el-table-column prop="title" label="报告标题" min-width="200" show-overflow-tooltip />
-
-      <el-table-column label="状态" width="100">
+      <el-table-column prop="description" label="评估范围" min-width="150" show-overflow-tooltip>
+        <template #default="{ row }">{{ (row as CenterReportRow).description || '—' }}</template>
+      </el-table-column>
+      <el-table-column label="状态" width="110">
         <template #default="{ row }">
-          <el-tooltip
-            v-if="row.status === 'failed' && row.error_message"
-            :content="row.error_message"
-            placement="top"
-            effect="dark"
-          >
-            <el-tag
-              :type="statusTagType(row.status)"
-              size="small"
-              effect="light"
-            >
-              {{ statusLabel(row.status) }}
-            </el-tag>
-          </el-tooltip>
           <el-tag
-            v-else
-            :type="statusTagType(row.status)"
-            size="small"
-            effect="light"
-          >
-            {{ statusLabel(row.status) }}
+            v-if="(row as CenterReportRow).status === 'completed'"
+            type="success" size="small" effect="light"
+          >已生成</el-tag>
+          <el-tag
+            v-else-if="(row as CenterReportRow).status === 'generating'"
+            type="primary" size="small" effect="light"
+          >生成中</el-tag>
+          <el-tag
+            v-else-if="(row as CenterReportRow).status === 'failed'"
+            type="danger" size="small" effect="light"
+          >生成失败</el-tag>
+          <el-tag
+            v-else-if="(row as CenterReportRow).status === 'draft'"
+            type="warning" size="small" effect="light"
+          >草稿</el-tag>
+          <el-tag
+            v-else-if="(row as CenterReportRow).need_regenerate"
+            type="warning" size="small" effect="light"
+          >需重新生成</el-tag>
+          <el-tag v-else type="info" size="small" effect="light">
+            {{ (row as CenterReportRow).status_label }}
           </el-tag>
         </template>
       </el-table-column>
-
-      <el-table-column label="格式" width="70">
+      <el-table-column prop="file_format" label="格式" width="80">
         <template #default="{ row }">
-          <span class="file-format">{{ (row.file_format || 'pdf').toUpperCase() }}</span>
+          <span v-if="(row as CenterReportRow).file_format">
+            {{ (row as CenterReportRow).file_format.toUpperCase() }}
+          </span>
+          <span v-else>—</span>
         </template>
       </el-table-column>
-
-      <el-table-column label="文件大小" width="100">
+      <el-table-column prop="file_size" label="文件大小" width="100">
         <template #default="{ row }">
-          <span class="text-muted">{{ formatFileSize(row.file_size) }}</span>
+          <span v-if="(row as CenterReportRow).file_size">{{ formatSize((row as CenterReportRow).file_size) }}</span>
+          <span v-else>—</span>
         </template>
       </el-table-column>
-
-      <el-table-column prop="generated_at" label="生成时间" min-width="170">
-        <template #default="{ row }">
-          <span class="text-muted">{{ formatTime(row.generated_at) }}</span>
-        </template>
+      <el-table-column prop="updated_at" label="更新时间" min-width="165">
+        <template #default="{ row }">{{ formatTime((row as CenterReportRow).updated_at || (row as CenterReportRow).created_at) }}</template>
       </el-table-column>
-
-      <el-table-column label="操作" min-width="160" fixed="right">
+      <el-table-column label="操作" width="270" fixed="right">
         <template #default="{ row }">
           <div class="action-btns">
             <el-button
-              v-if="row.status === 'completed'"
-              type="primary"
-              link
-              size="small"
-              @click="openPreview(row as ReportItem)"
-            >
-              预览
-            </el-button>
+              v-if="(row as CenterReportRow).editable"
+              type="primary" link size="small"
+              @click="openEditor(row as CenterReportRow)"
+            >编辑</el-button>
             <el-button
-              v-if="row.status === 'completed'"
-              type="primary"
-              link
-              size="small"
-              @click="handleDownload(row as ReportItem)"
-            >
-              下载
-            </el-button>
+              v-if="(row as CenterReportRow).downloadable || (row as CenterReportRow).editable"
+              type="success" link size="small"
+              @click="downloadReport(row as CenterReportRow)"
+            >{{ (row as CenterReportRow).need_regenerate ? '重新生成' : '下载' }}</el-button>
             <el-button
-              v-if="row.status === 'generating'"
-              type="warning"
-              link
-              size="small"
-              @click="checkStatus(row as ReportItem)"
-            >
-              刷新状态
-            </el-button>
+              v-if="(row as CenterReportRow).editable"
+              type="success" link size="small"
+              @click="copyReport(row as CenterReportRow)"
+            >复制</el-button>
             <el-button
-              type="danger"
-              link
-              size="small"
-              @click="handleDelete(row as ReportItem)"
-            >
-              删除
-            </el-button>
+              type="danger" link size="small"
+              @click="removeReport(row as CenterReportRow)"
+            >删除</el-button>
           </div>
         </template>
       </el-table-column>
     </DataTable>
 
-    <!-- 生成报告对话框 -->
-    <ReportGenerateDialog
-      v-model="generateDialogVisible"
-      @generated="onReportGenerated"
-    />
-
-    <!-- 预览对话框 -->
-    <el-dialog
-      v-model="previewVisible"
-      :title="previewData?.title || previewData?.report_no || '报告预览'"
-      width="88%"
-      top="3vh"
-      destroy-on-close
-      class="report-preview-dialog"
-    >
-      <div v-if="previewLoading" class="preview-loading">
-        <el-icon class="is-loading" :size="36"><Loading /></el-icon>
-        <p>正在加载报告内容...</p>
-      </div>
-
-      <div v-else-if="previewData?.status === 'generating'" class="preview-loading generating">
-        <el-icon :size="48" color=CHART_TEXT.warning()><WarningFilled /></el-icon>
-        <p style="font-size: 15px; color: var(--fg-default); margin-top: 16px; font-weight: 600;">
-          报告正在生成中
-        </p>
-        <p style="color: var(--info-text); margin-top: 8px;">
-          报告编号：{{ previewData.report_no }}，请稍后再预览
-        </p>
-        <el-button type="primary" style="margin-top: 20px" @click="checkPreviewStatus">
-          刷新状态
-        </el-button>
-      </div>
-
-      <div v-else-if="previewData?.status === 'failed'" class="preview-loading">
-        <el-icon :size="48" color=CHART_TEXT.danger()><CircleCloseFilled /></el-icon>
-        <p style="font-size: 15px; color: var(--fg-default); margin-top: 16px; font-weight: 600;">
-          报告生成失败
-        </p>
-        <p style="color: var(--info-text); margin-top: 8px;">{{ previewData.error_message }}</p>
-      </div>
-
-      <iframe
-        v-else-if="previewData?.html_content"
-        :srcdoc="previewData.html_content"
-        class="preview-iframe"
-        sandbox="allow-same-origin"
-      />
-
-      <div v-else class="preview-loading">
-        <el-empty description="暂无预览内容" />
-      </div>
-
-      <template #footer>
-        <el-button @click="previewVisible = false">关闭</el-button>
-        <el-button
-          v-if="previewData?.status === 'completed'"
-          type="primary"
-          @click="handleDownload(previewTarget!)"
+    <!-- ============ 新建报告：类型选择 ═══���════════ -->
+    <el-dialog v-model="createVisible" title="新建报告" width="720px" align-center>
+      <div class="type-grid">
+        <div
+          v-for="t in reportTypes"
+          :key="t.value"
+          class="type-card"
+          @click="selectType(t)"
         >
-          <el-icon style="margin-right: 4px"><Download /></el-icon>下载报告
-        </el-button>
-      </template>
+          <div class="type-icon" :class="t.value">
+            <el-icon :size="20"><component :is="iconOf(t)" /></el-icon>
+          </div>
+          <div class="type-body">
+            <div class="type-title">
+              {{ t.label }}
+              <span v-if="t.standard" class="type-std">{{ t.standard }}</span>
+            </div>
+            <div class="type-desc">{{ t.description }}</div>
+          </div>
+        </div>
+      </div>
     </el-dialog>
-
-      </el-tab-pane>
-
-      <el-tab-pane label="数据安全风险评估报告" name="risk">
-        <RiskAssessmentPage />
-      </el-tab-pane>
-    </el-tabs>
-
   </PageShell>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, onUnmounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { Search, Plus, Document, CircleCheck, CircleClose, Loading, Download, WarningFilled, CircleCheckFilled, CircleCloseFilled } from '@element-plus/icons-vue'
+import { ref, reactive, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  Document, CircleCheck, CircleClose, Loading, EditPen, Search, Plus,
+  DataAnalysis, WarningFilled,
+} from '@element-plus/icons-vue'
 import PageShell from '@/components/common/PageShell.vue'
 import DataTable from '@/components/common/DataTable.vue'
-import ReportGenerateDialog from './ReportGenerateDialog.vue'
-import RiskAssessmentPage from './RiskAssessmentPage.vue'
+import { getReportTypes, type ReportTypeOption } from '@/api/reports'
+import { getCenterReports, type CenterReportRow } from '@/api/reportCenter'
+import { downloadReport as downloadTaskReport } from '@/api/reports'
 import {
-  getReports,
-  getReportTypes,
-  getReportStats,
-  previewReport,
-  downloadReport,
-  deleteReport,
-  type ReportItem,
-  type PreviewData,
-  type ReportStats,
-  type ReportType,
-} from '@/api/reports'
-import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT } from '@/utils/chart-palette'
+  deleteClassificationReport, copyClassificationReport,
+} from '@/api/classificationReport'
+import { deleteRiskAssessment, copyRiskAssessment } from '@/api/riskAssessment'
 
-// ===== 报告类型选项 =====
-const reportTypeOptions = ref<any[]>([])
-
-// ===== 页签 =====
-// 页签状态写入地址栏（?tab=risk），刷新/前进后退都能停留在当前页签
-const route = useRoute()
 const router = useRouter()
+const activeTab = ref('classification')
+const list = ref<CenterReportRow[]>([])
+const listLoading = ref(false)
+const total = ref(0)
+const page = ref(1)
+const pageSize = ref(20)
+const filters = reactive({ keyword: '', report_type: '', status: '' })
+const reportTypes = ref<any[]>([])
+const createVisible = ref(false)
 
-function tabFromQuery(): 'classification' | 'risk' {
-  return route.query.tab === 'risk' ? 'risk' : 'classification'
+const stats = reactive({
+  total: 0, completed: 0, generating: 0, failed: 0, draft: 0,
+})
+
+const ICONS: Record<string, any> = {
+  classification_catalog: DataAnalysis,
+  data_security_risk: WarningFilled,
 }
 
-const activeTab = ref<'classification' | 'risk'>(tabFromQuery())
+function iconOf(t: any) {
+  return ICONS[t.value] || Document
+}
 
-watch(activeTab, (val) => {
-  const query = { ...route.query }
-  if (val === 'risk') query.tab = 'risk'
-  else delete query.tab
-  router.replace({ path: route.path, query })
-})
+function formatTime(v?: string | null) {
+  if (!v) return '—'
+  return v.replace('T', ' ').slice(0, 19)
+}
 
-// 浏览器前进/后退时同步页签
-watch(() => route.query.tab, () => {
-  const next = tabFromQuery()
-  if (next !== activeTab.value) activeTab.value = next
-})
+function formatSize(n?: number | null) {
+  if (!n) return '—'
+  if (n < 1024) return `${n} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
+  return `${(n / 1024 / 1024).toFixed(1)} MB`
+}
 
-// ===== 状态 =====
-const loading = ref(false)
-const reportList = ref<ReportItem[]>([])
-const stats = reactive<ReportStats>({ total: 0, completed: 0, generating: 0, failed: 0, pending: 0 })
+async function fetchList() {
+  listLoading.value = true
+  try {
+    const d = await getCenterReports({
+      page: page.value,
+      page_size: pageSize.value,
+      keyword: filters.keyword || undefined,
+      report_type: filters.report_type || undefined,
+      status: filters.status || undefined,
+    })
+    list.value = d.items || []
+    total.value = d.total || 0
+    if (d.stats) Object.assign(stats, d.stats)
+  } catch (e: any) {
+    ElMessage.error(e?.message || '加载报告列表失败')
+  } finally {
+    listLoading.value = false
+  }
+}
 
-const filters = reactive({
-  keyword: '',
-  report_type: '',
-  status: '',
-})
+function onPageChange(payload: { page: number; pageSize: number }) {
+  page.value = payload.page
+  pageSize.value = payload.pageSize
+  fetchList()
+}
 
-const pagination = reactive({
-  page: 1,
-  pageSize: 20,
-  total: 0,
-})
+function openCreateDialog() {
+  createVisible.value = true
+}
 
-// ===== 预览 =====
-const previewVisible = ref(false)
-const previewLoading = ref(false)
-const previewData = ref<PreviewData | null>(null)
-const previewTarget = ref<ReportItem | null>(null)
+function selectType(t: any) {
+  createVisible.value = false
+  // 直接进入该类型的报告编辑界面（不经过列表页）
+  if (t.value === 'data_security_risk') {
+    router.push({ path: '/reports/risk', query: { new: '1' } })
+  } else {
+    router.push({ path: '/reports/classification', query: { new: '1' } })
+  }
+}
 
-// ===== 生成对话框 =====
-const generateDialogVisible = ref(false)
+function openEditor(row: CenterReportRow) {
+  if (row.source === 'classification') {
+    router.push({ path: '/reports/classification', query: { id: String(row.source_id) } })
+  } else if (row.source === 'risk') {
+    router.push({ path: '/reports/risk', query: { id: String(row.source_id) } })
+  }
+}
 
-// ===== 初始化 =====
-let refreshTimer: ReturnType<typeof setInterval> | null = null
-
-onMounted(() => {
-  fetchReportTypes()
-  fetchStats()
-  fetchReports()
-  // 启动定时刷新（有生成中的报告时）
-  refreshTimer = setInterval(() => {
-    const hasGenerating = reportList.value.some(r => r.status === 'generating')
-    if (hasGenerating) {
-      fetchReports()
-      fetchStats()
+async function copyReport(row: CenterReportRow) {
+  try {
+    if (row.source === 'risk') {
+      await copyRiskAssessment(row.source_id)
+    } else {
+      await copyClassificationReport(row.source_id)
     }
-  }, 3000)
-})
-
-onUnmounted(() => {
-  if (refreshTimer) clearInterval(refreshTimer)
-})
-
-async function fetchReportTypes() {
-  try {
-    const data = await getReportTypes()
-    // 风险评估报告在「数据安全风险评估报告」页签，不作为分类分级报告的类型筛选项
-    reportTypeOptions.value = (data || []).filter((t: any) => t.value !== 'data_security_risk')
-  } catch {
-    // 不影响主流程
+    ElMessage.success('已复制')
+    fetchList()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '复制失败')
   }
 }
 
-// ===== 获取列表 =====
-/** 数据安全风险评估报告的类型值：该类报告归属「数据安全风险评估报告」页签，不出现在分类分级报告列表 */
-const RISK_REPORT_TYPE = 'data_security_risk'
-
-async function fetchReports() {
-  loading.value = true
-  try {
-    const params: Record<string, any> = {
-      page: pagination.page,
-      page_size: pagination.pageSize,
-      exclude_report_type: RISK_REPORT_TYPE,
+async function downloadReport(row: CenterReportRow) {
+  // 已生成且内容未变更 → 直接下载
+  if (row.report_id && row.downloadable && !row.need_regenerate) {
+    try {
+      await downloadTaskReport(row.report_id)
+    } catch (e: any) {
+      ElMessage.error(e?.message || '下载失败')
     }
-    if (filters.keyword) params.keyword = filters.keyword
-    if (filters.report_type) params.report_type = filters.report_type
-    if (filters.status) params.status = filters.status
-
-    const res = await getReports(params)
-    reportList.value = res.items || []
-    pagination.total = res.total || 0
-  } catch {
-    ElMessage.error('获取报告列表失败')
-  } finally {
-    loading.value = false
-  }
-}
-
-async function fetchStats() {
-  try {
-    const data = await getReportStats({ exclude_report_type: RISK_REPORT_TYPE })
-    Object.assign(stats, data)
-  } catch {
-    // stats 失败不影响主流程
-  }
-}
-
-function handlePageChange({ page, pageSize: size }: { page: number; pageSize: number }) {
-  pagination.page = page
-  pagination.pageSize = size
-  fetchReports()
-}
-
-function resetFilters() {
-  filters.keyword = ''
-  filters.report_type = ''
-  filters.status = ''
-  pagination.page = 1
-  fetchReports()
-}
-
-// ===== 生成报告 =====
-function openGenerateDialog() {
-  generateDialogVisible.value = true
-}
-
-function onReportGenerated(reportId: number) {
-  fetchStats()
-  pagination.page = 1
-  fetchReports()
-}
-
-// ===== 预览 =====
-async function openPreview(row: ReportItem) {
-  previewTarget.value = row
-  previewVisible.value = true
-  previewLoading.value = true
-  previewData.value = null
-
-  try {
-    const data = await previewReport(row.id)
-    previewData.value = data
-  } catch (err: any) {
-    ElMessage.error(err?.message || '获取预览失败')
-  } finally {
-    previewLoading.value = false
-  }
-}
-
-async function checkPreviewStatus() {
-  if (!previewTarget.value) return
-  previewLoading.value = true
-  try {
-    const data = await previewReport(previewTarget.value.id)
-    previewData.value = data
-  } finally {
-    previewLoading.value = false
-  }
-}
-
-// ===== 下载 =====
-async function handleDownload(row: ReportItem) {
-  if (row.status !== 'completed') {
-    ElMessage.warning('报告尚未生成完成，暂不可下载')
     return
   }
-  try {
-    await downloadReport(row.id)
-    ElMessage.success('报告下载已开始')
-  } catch (err) {
-    ElMessage.error('下载失败')
+  // 尚未生成 / 生成后内容已修改 → 进入对应报告的编辑器，定位到「汇总与报告」并自动重新生成
+  if (row.editable) {
+    ElMessage.info(
+      row.need_regenerate
+        ? '报告内容已修改，正在重新生成…'
+        : '该报告尚未生成，正在进入编辑界面生成…',
+    )
+    const path = row.source === 'risk' ? '/reports/risk' : '/reports/classification'
+    router.push({ path, query: { id: String(row.source_id), gen: '1' } })
+    return
   }
+  ElMessage.warning('报告尚未生成完成，暂不可下载')
 }
 
-// ===== 状态刷新 =====
-async function checkStatus(row: ReportItem) {
-  try {
-    const data = await previewReport(row.id)
-    const idx = reportList.value.findIndex((r) => r.id === row.id)
-    if (idx !== -1) {
-      reportList.value[idx].status = data.status
-    }
-    fetchStats()
-    if (data.status === 'completed') {
-      ElMessage.success('报告生成完成，可预览或下载')
-    }
-  } catch {
-    ElMessage.error('状态刷新失败')
-  }
-}
-
-// ===== 删除 =====
-async function handleDelete(row: ReportItem) {
+async function removeReport(row: CenterReportRow) {
   try {
     await ElMessageBox.confirm(
-      `确定要删除报告「${row.report_no}」吗？删除后无法恢复。`,
-      '删除确认',
-      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+      `确定删除「${row.title || row.report_no}」？该操作不可恢复。`,
+      '删除确认', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
     )
-  } catch {
-    return // 用户取消
-  }
-
+  } catch { return }
   try {
-    await deleteReport(row.id)
-    ElMessage.success('删除成功')
-    fetchReports()
-    fetchStats()
-  } catch (err: any) {
-    ElMessage.error(err?.message || '删除失败')
+    if (row.source === 'classification') {
+      await deleteClassificationReport(row.source_id)
+    } else if (row.source === 'risk') {
+      await deleteRiskAssessment(row.source_id)
+    } else if (row.source === 'generated' && row.report_id) {
+      const { deleteReport } = await import('@/api/reports')
+      await deleteReport(row.report_id)
+    } else {
+      ElMessage.warning('该类型暂不支持在此删除')
+      return
+    }
+    ElMessage.success('已删除')
+    fetchList()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '删除失败')
   }
 }
 
-// ===== 辅助 =====
-function getTypeLabel(type: string) {
-  const hit = reportTypeOptions.value.find((t: any) => t.value === type)?.label
-  if (hit) return hit
-  const fallback: Record<string, string> = {
-    data_security_risk: '数据安全风险评估报告',
-  }
-  return fallback[type] || type
-}
-
-function statusLabel(status: string) {
-  const map: Record<string, string> = {
-    completed: '已完成',
-    generating: '生成中',
-    failed: '失败',
-    pending: '待处理',
-  }
-  return map[status] || status
-}
-
-function statusTagType(status: string) {
-  const map: Record<string, any> = {
-    completed: 'success',
-    generating: 'warning',
-    failed: 'danger',
-    pending: 'info',
-  }
-  return map[status] || 'info'
-}
-
-function formatFileSize(size?: number) {
-  if (!size) return '-'
-  if (size < 1024) return `${size} B`
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`
-  return `${(size / (1024 * 1024)).toFixed(1)} MB`
-}
-
-function formatTime(iso?: string) {
-  if (!iso) return '-'
+onMounted(async () => {
   try {
-    const d = new Date(iso)
-    return d.toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+    const res: any = await getReportTypes()
+    reportTypes.value = (res as any)?.data || res || []
   } catch {
-    return iso
+    reportTypes.value = []
   }
-}
+  fetchList()
+})
 </script>
 
 <style scoped>
-/* 统计卡片 */
 .stats-row {
-  display: flex;
-  gap: 16px;
-  margin-bottom: 20px;
-  flex-wrap: wrap;
+  display: flex; gap: 14px; margin-bottom: 18px; flex-wrap: wrap;
 }
-
 .stat-card {
-  background: white;
-  border-radius: 10px;
-  padding: 18px 24px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex: 1;
-  min-width: 160px;
-  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.06);
-  border: 1px solid var(--border-subtle);
+  flex: 1; min-width: 150px; display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px; background: var(--bg-surface);
+  border: 1px solid var(--border-default); border-radius: 10px;
 }
-
 .stat-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  flex-shrink: 0;
+  width: 40px; height: 40px; border-radius: 8px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg-surface-sunken); color: var(--accent-text);
 }
+.stat-icon.completed { color: #52c41a; }
+.stat-icon.generating { color: #1890ff; }
+.stat-icon.failed { color: #ff4d4f; }
+.stat-icon.draft { color: #faad14; }
+.stat-value { font-size: 22px; font-weight: 700; color: var(--fg-default); line-height: 1.2; }
+.stat-label { font-size: 12px; color: var(--fg-subtle); margin-top: 2px; }
 
-.stat-icon.total { background: linear-gradient(135deg, var(--accent-solid), var(--accent-bright)); }
-.stat-icon.completed { background: linear-gradient(135deg, var(--success-solid), var(--color-success-300)); }
-.stat-icon.generating { background: linear-gradient(135deg, var(--warning-solid), var(--color-warning-300)); }
-.stat-icon.failed { background: linear-gradient(135deg, var(--danger-solid), var(--color-danger-300)); }
-
-.stat-info { flex: 1; }
-
-.stat-value {
-  font-size: 26px;
-  font-weight: 700;
-  color: var(--fg-default);
-  line-height: 1;
-}
-
-.stat-label {
-  font-size: 12px;
-  color: var(--fg-subtle);
-  margin-top: 4px;
-}
-
-/* 操作栏 */
 .action-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-  gap: 12px;
-  flex-wrap: wrap;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin-bottom: 14px; flex-wrap: wrap;
 }
+.filter-group { display: flex; gap: 10px; flex-wrap: wrap; }
+.action-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 
-.filter-group {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  flex-wrap: wrap;
+.type-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
 }
-
-.action-group {
-  display: flex;
-  gap: 8px;
-  align-items: center;
+.type-card {
+  display: flex; gap: 14px; padding: 16px;
+  background: var(--bg-surface); border: 1px solid var(--border-default);
+  border-radius: 10px; cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s;
 }
-
-/* 报告编号 */
-.report-no-cell { display: flex; align-items: center; gap: 6px; }
-.report-no { font-weight: 600; color: var(--fg-default); font-family: 'Courier New', monospace; }
-
-/* 报告类型标签 */
-.report-type-tag {
-  font-size: 12px;
-  color: var(--accent-text);
-  font-weight: 600;
+.type-card:hover { border-color: var(--accent-text); box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+.type-icon {
+  width: 40px; height: 40px; border-radius: 8px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg-surface-sunken); color: var(--accent-text);
 }
-
-/* 格式 */
-.file-format {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 8px;
-  background: var(--bg-surface-sunken);
-  color: var(--accent-text);
-  border-radius: 4px;
+.type-icon.data_security_risk { color: #faad14; }
+.type-body { min-width: 0; flex: 1; }
+.type-title {
+  font-size: 14px; font-weight: 600; color: var(--fg-default);
+  display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap;
 }
-
-/* 操作按钮 */
-.action-btns {
-  display: flex;
-  gap: 4px;
-  align-items: center;
+.type-std {
+  font-size: 11px; font-weight: 400; color: var(--fg-subtle);
+  border: 1px solid var(--border-default); border-radius: 4px; padding: 1px 6px;
 }
-
-/* 预览 */
-.preview-loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 80px 40px;
-  color: var(--info-text);
-  text-align: center;
-}
-
-.preview-iframe {
-  width: 100%;
-  height: 70vh;
-  min-height: 500px;
-  border: 1px solid var(--border-default);
-  border-radius: 8px;
-  background: white;
-}
-
-.text-muted { font-size: 12px; color: var(--fg-subtle); }
-
-/* 页签 */
-.report-tabs :deep(.el-tabs__header) { margin-bottom: 16px; }
-</style>
-
-<style>
-/* 全局覆盖 el-dialog 样式 */
-.report-preview-dialog .el-dialog__body {
-  padding: 0 0 16px 0;
+.type-desc {
+  font-size: 12px; color: var(--fg-subtle); line-height: 1.6; margin-bottom: 8px;
 }
 </style>

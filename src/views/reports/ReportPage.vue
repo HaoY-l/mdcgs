@@ -347,7 +347,7 @@ async function downloadReport(row: CenterReportRow) {
 async function removeReport(row: CenterReportRow) {
   try {
     await ElMessageBox.confirm(
-      `确定删除「${row.title || row.report_no}」？该操作不可恢复。`,
+      `确定删除「${row.title || row.report_no}」？该操作不可恢复，已生成的报告文件也会一并删除。`,
       '删除确认', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
     )
   } catch { return }

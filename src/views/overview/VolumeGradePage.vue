@@ -1423,9 +1423,23 @@ async function fetchDeptLevelChart() {
     deptLevelChart?.setOption({
       title: { show: false },
       tooltip: { trigger: 'axis', backgroundColor: cssVar('--bg-tooltip'), borderColor: cssVar('--border-sidebar'), textStyle: { color: CHART_TEXT.onTooltip(), fontSize: 12 } },
-      legend: { show: true, bottom: 0, textStyle: { fontSize: 11, color: cssVar('--fg-subtle') }, itemWidth: 14, itemHeight: 10 },
-      grid: { left: 50, right: 16, top: 12, bottom: 36 },
-      xAxis: { type: 'category', data: names, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle'), rotate: names.length > 4 ? 25 : 0, interval: 0, overflow: 'truncate', width: 72 }, axisLine: { show: false } },
+      // 图例贴底、x 轴标签旋转后会往下探，grid 底部要留够空间，否则标签和图例会叠在一起
+      legend: { show: true, bottom: 0, itemGap: 14, textStyle: { fontSize: 11, color: cssVar('--fg-subtle') }, itemWidth: 14, itemHeight: 10 },
+      grid: { left: 50, right: 16, top: 12, bottom: 68 },
+      xAxis: {
+        type: 'category',
+        data: names,
+        axisLabel: {
+          fontSize: 11,
+          color: cssVar('--fg-subtle'),
+          rotate: names.length > 4 ? 30 : 0,
+          interval: 0,
+          overflow: 'truncate',
+          width: 72,
+          margin: 12,
+        },
+        axisLine: { show: false },
+      },
       yAxis: { type: 'value', splitLine: { lineStyle: { color: cssVar('--border-subtle'), type: 'dashed' } }, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle') } },
       series: levelCodes.map((lc: string, i: number) => {
         const isTop = i === levelCodes.length - 1
@@ -1475,9 +1489,23 @@ async function fetchSystemLevelChart() {
     systemLevelChart?.setOption({
       title: { show: false },
       tooltip: { trigger: 'axis', backgroundColor: cssVar('--bg-tooltip'), borderColor: cssVar('--border-sidebar'), textStyle: { color: CHART_TEXT.onTooltip(), fontSize: 12 } },
-      legend: { show: true, bottom: 0, textStyle: { fontSize: 11, color: cssVar('--fg-subtle') }, itemWidth: 14, itemHeight: 10 },
-      grid: { left: 50, right: 16, top: 12, bottom: 36 },
-      xAxis: { type: 'category', data: names, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle'), rotate: names.length > 4 ? 25 : 0, interval: 0, overflow: 'truncate', width: 72 }, axisLine: { show: false } },
+      // 图例贴底、x 轴标签旋转后会往下探，grid 底部要留够空间，否则标签和图例会叠在一起
+      legend: { show: true, bottom: 0, itemGap: 14, textStyle: { fontSize: 11, color: cssVar('--fg-subtle') }, itemWidth: 14, itemHeight: 10 },
+      grid: { left: 50, right: 16, top: 12, bottom: 68 },
+      xAxis: {
+        type: 'category',
+        data: names,
+        axisLabel: {
+          fontSize: 11,
+          color: cssVar('--fg-subtle'),
+          rotate: names.length > 4 ? 30 : 0,
+          interval: 0,
+          overflow: 'truncate',
+          width: 72,
+          margin: 12,
+        },
+        axisLine: { show: false },
+      },
       yAxis: { type: 'value', splitLine: { lineStyle: { color: cssVar('--border-subtle'), type: 'dashed' } }, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle') } },
       series: levelCodes.map((lc: string, i: number) => {
         const isTop = i === levelCodes.length - 1

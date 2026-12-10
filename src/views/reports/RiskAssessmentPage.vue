@@ -1,138 +1,20 @@
 <template>
-  <div class="risk-page">
-
-    <!-- ================= 列表视图 ================= -->
-    <template v-if="view === 'list'">
-      <div class="rp-bar">
-        <div class="rp-bar-left">
-          <span class="std-badge">GB/T 45577—2026</span>
-          <span class="std-name">数据安全技术 数据安全风险评估方法</span>
-        </div>
-        <div class="rp-bar-right">
-          <el-input
-            v-model="filters.keyword"
-            placeholder="评估编号 / 单位名称"
-            clearable
-            style="width: 210px"
-            @clear="fetchList"
-            @keyup.enter="fetchList"
-          >
-            <template #prefix><el-icon><Search /></el-icon></template>
-          </el-input>
-          <el-button size="small" @click="fetchList">
-            <el-icon style="margin-right: 4px"><Search /></el-icon>搜索
-          </el-button>
-          <el-button type="primary" size="small" @click="startCreate">
-            <el-icon style="margin-right: 4px"><Plus /></el-icon>新建评估
-          </el-button>
-        </div>
-      </div>
-
-      <div class="stat-row">
-        <div class="stat-item">
-          <div class="stat-num">{{ frameworkInfo.clause_count }}</div>
-          <div class="stat-cap">评估条款</div>
-        </div>
-        <div class="stat-item">
-          <div class="stat-num">{{ frameworkInfo.item_count }}</div>
-          <div class="stat-cap">评估项</div>
-        </div>
-        <div class="stat-item">
-          <div class="stat-num">{{ frameworkInfo.risk_types.length }}</div>
-          <div class="stat-cap">风险类型</div>
-        </div>
-        <div class="stat-item">
-          <div class="stat-num">{{ listTotal }}</div>
-          <div class="stat-cap">评估记录</div>
-        </div>
-      </div>
-
-      <DataTable
-        :data="list"
-        :loading="listLoading"
-        :total="listTotal"
-        :current-page="page"
-        :page-size="pageSize"
-        @page-change="onPageChange"
-      >
-        <el-table-column prop="assessment_no" label="评估编号" min-width="170" />
-        <el-table-column prop="org_name" label="被评估方" min-width="170" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.org_name || '—' }}</template>
-        </el-table-column>
-        <el-table-column prop="target_scope" label="评估对象" min-width="180" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.target_scope || '—' }}</template>
-        </el-table-column>
-        <el-table-column label="状态" width="118">
-          <template #default="{ row }">
-            <el-tag v-if="row.report_status === 'generating'" type="primary" size="small" effect="light">
-              生成中
-            </el-tag>
-            <el-tag v-else-if="row.report_status === 'completed'" type="success" size="small" effect="light">
-              已生成报告
-            </el-tag>
-            <el-tag v-else-if="row.report_status === 'failed'" type="danger" size="small" effect="light">
-              生成失败
-            </el-tag>
-            <el-tag v-else type="info" size="small" effect="light">草稿</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="评估进度" width="190">
-          <template #default="{ row }">
-            <el-tooltip :content="progressTip(row as RiskAssessment)" placement="top">
-              <div class="list-progress">
-                <div class="lp-track">
-                  <div class="lp-fill" :style="{ width: (row.progress?.pct || 0) + '%' }"></div>
-                  <span
-                    class="lp-text"
-                    :class="{ 'on-fill': (row.progress?.pct || 0) >= 50 }"
-                  >{{ (row.progress?.pct || 0) >= 100 ? '已完成' : (row.progress?.pct || 0) + '%' }}</span>
-                </div>
-              </div>
-            </el-tooltip>
-          </template>
-        </el-table-column>
-        <el-table-column prop="assess_date" label="评估日期" width="120">
-          <template #default="{ row }">{{ row.assess_date || '—' }}</template>
-        </el-table-column>
-        <el-table-column prop="created_by" label="创建人" width="110">
-          <template #default="{ row }">{{ row.created_by || '—' }}</template>
-        </el-table-column>
-        <el-table-column prop="updated_at" label="更新时间" min-width="160">
-          <template #default="{ row }">{{ formatTime(row.updated_at) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="280" fixed="right">
-          <template #default="{ row }">
-            <div class="action-btns">
-              <el-button type="primary" link size="small" @click="openEditor((row as RiskAssessment).id)">
-                编辑
-              </el-button>
-              <el-button type="success" link size="small" @click="copyAssessment(row as RiskAssessment)">
-                复制报告
-              </el-button>
-              <el-button
-                type="success"
-                link
-                size="small"
-                @click="downloadAssessmentReport(row as RiskAssessment)"
-              >
-                下载报告
-              </el-button>
-              <el-button type="danger" link size="small" @click="removeAssessment(row as RiskAssessment)">
-                删除
-              </el-button>
-            </div>
-          </template>
-        </el-table-column>
-      </DataTable>
+  <PageShell
+    title="数据安全风险评估报告"
+    description="GB/T 45577—2026 · Word 格式"
+  >
+    <template #header-actions>
+      <el-button size="small" @click="goCenter">
+        <el-icon style="margin-right: 4px"><ArrowLeft /></el-icon>返回报告中心
+      </el-button>
     </template>
 
+    <div class="risk-page">
+
+
     <!-- ================= 编辑视图 ================= -->
-    <template v-else>
       <div class="rp-head">
         <div class="rp-head-left">
-          <el-button link size="small" @click="backToList">
-            <el-icon><ArrowLeft /></el-icon>返回列表
-          </el-button>
           <span class="rp-head-title">{{ form.org_name || form.title || '新建评估' }}</span>
           <span class="rp-head-no">{{ form.assessment_no || '未保存' }}</span>
         </div>
@@ -884,22 +766,23 @@
         <el-button v-if="step < 3" type="primary" @click="goStep(step + 1)">下一步</el-button>
         <el-button type="primary" plain :loading="saving" @click="saveAll()">保存评估</el-button>
       </div>
-    </template>
-  </div>
+    </div>
+  </PageShell>
 </template>
 
 <script setup lang="ts">
+import { levelLabel } from '@/composables/useLevels'
 import { ref, reactive, computed, watch, onMounted, nextTick } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Search, Plus, ArrowLeft, Select, Document, Loading, Download,
   CircleCheckFilled, WarningFilled, InfoFilled,
 } from '@element-plus/icons-vue'
-import DataTable from '@/components/common/DataTable.vue'
+import PageShell from '@/components/common/PageShell.vue'
 import {
   getRiskFramework,
   getRiskPrefill,
-  getRiskAssessments,
   getRiskAssessment,
   createRiskAssessment,
   updateRiskAssessment,
@@ -925,6 +808,9 @@ import { previewReport, downloadReport } from '@/api/reports'
 import { MAX_IMAGE_SIZE, isImageExt } from '@/constants/fileUpload'
 import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT } from '@/utils/chart-palette'
 
+const route = useRoute()
+const router = useRouter()
+
 const STEPS = [
   { key: 'basic', title: '基本信息', desc: '基本信息表与被评估方信息' },
   { key: 'chapter', title: '报告章节内容', desc: '第 3、4 章表格与正文填写' },
@@ -933,7 +819,6 @@ const STEPS = [
 ]
 
 // ===== 视图 =====
-const view = ref<'list' | 'editor'>('list')
 const step = ref(0)
 
 // ===== 框架 =====
@@ -957,12 +842,6 @@ const frameworkInfo = computed(() => framework.value)
 const prefill = ref<RiskPrefill | null>(null)
 
 // ===== 列表 =====
-const list = ref<RiskAssessment[]>([])
-const listLoading = ref(false)
-const listTotal = ref(0)
-const page = ref(1)
-const pageSize = ref(20)
-const filters = reactive({ keyword: '' })
 
 // ===== 编辑器 =====
 const form = reactive<Record<string, any>>({})
@@ -1547,11 +1426,6 @@ const missingItems = computed<MissingItem[]>(() => {
 })
 
 /** 列表页进度条的悬浮明细 */
-function progressTip(row: RiskAssessment) {
-  const p = row.progress
-  if (!p) return '暂无进度数据'
-  return `已判定 ${p.done}/${p.total} 条款 · 符合 ${p.ok} · 部分符合 ${p.part} · 不符合 ${p.no} · 不适用 ${p.na} · 未判定 ${p.none}`
-}
 
 /** 点击缺失项 → 跳转到对应字段/条款 */
 async function jumpToMissing(m: MissingItem) {
@@ -1650,33 +1524,29 @@ async function loadPrefill() {
   }
 }
 
-async function fetchList() {
-  listLoading.value = true
-  try {
-    const params: Record<string, any> = { page: page.value, page_size: pageSize.value }
-    if (filters.keyword) params.keyword = filters.keyword
-    const res = await getRiskAssessments(params)
-    list.value = res.items || []
-    listTotal.value = res.total || 0
-  } catch {
-    ElMessage.error('获取评估列表失败')
-  } finally {
-    listLoading.value = false
-  }
-}
-
-function onPageChange({ page: p, pageSize: s }: { page: number; pageSize: number }) {
-  page.value = p
-  pageSize.value = s
-  fetchList()
-}
 
 onMounted(async () => {
   await loadFramework()
   await loadChapterSpecs()
   initChapterData()
   loadPrefill()
-  fetchList()
+  const qid = route.query.id
+  if (qid) {
+    // 从报告中心进入：打开该评估单
+    await openEditor(Number(qid))
+    // gen=1：报告中心点「下载」但尚未生成 → 定位到「汇总与报告」并自动生成
+    if (route.query.gen === '1') {
+      step.value = 3
+      await nextTick()
+      await handleGenerate()
+    }
+  } else if (route.query.new === '1') {
+    // 从报告中心点「新建报告 → 风险评估」进入：直接进入编辑界面
+    startCreate()
+  } else {
+    // 直接进入：默认新建一份评估单
+    startCreate()
+  }
 })
 
 // ============================================================
@@ -1720,7 +1590,6 @@ function startCreate() {
   lastReportId.value = null
   reportReady.value = false
   step.value = 0
-  view.value = 'editor'
 }
 
 async function openEditor(id: number) {
@@ -1763,15 +1632,15 @@ async function openEditor(id: number) {
     await loadAllAssetPreviews()
     genProgress.value = ''
     step.value = 0
-    view.value = 'editor'
   } catch {
     ElMessage.error('获取评估详情失败')
   }
 }
 
-function backToList() {
-  view.value = 'list'
-  fetchList()
+
+/** 返回报告中心（统一列表） */
+function goCenter() {
+  router.push('/reports')
 }
 
 function goStep(i: number) {
@@ -1796,7 +1665,7 @@ function fillDataAsset() {
   const lv = prefill.value.levels || []
   const dist = (c.level_distribution || [])
     .filter((d) => d.count > 0)
-    .map((d) => `${d.level_name || d.level_code} ${d.count} 项`)
+    .map((d) => `${levelLabel(d.level_code)} ${d.count} 项`)
   const parts = [
     `经梳理，本次评估范围内数据库资产 ${a.total_assets} 个、数据库实例 ${a.total_databases} 个，数据表 ${a.total_tables} 张、字段 ${a.total_columns} 个。`,
     `分类目录共 ${c.category_count} 个分类节点、${c.data_type_count} 个数据类型，分级采用 ${lv.length} 级体系`,
@@ -1868,24 +1737,6 @@ async function saveAll(silent = false) {
 // ============================================================
 
 /** 复制一份评估单（含全部结论），可继续编辑 */
-async function copyAssessment(row: RiskAssessment) {
-  try {
-    await ElMessageBox.confirm(
-      `将复制「${row.assessment_no}」的全部评估项结论与章节内容，生成一份可继续编辑的新副本。`,
-      '复制报告',
-      { type: 'info', confirmButtonText: '复制', cancelButtonText: '取消' },
-    )
-  } catch {
-    return
-  }
-  try {
-    const created = await copyRiskAssessment(row.id)
-    ElMessage.success(`已复制为 ${created.assessment_no}`)
-    fetchList()
-  } catch (e: any) {
-    ElMessage.error(e?.message || '复制失败')
-  }
-}
 
 
 async function handleGenerate() {
@@ -1930,10 +1781,9 @@ async function pollPreview(reportId: number) {
     try {
       const data = await previewReport(reportId)
       if (data.status === 'completed') {
-        previewHtml.value = data.html_content || ''
-        genProgress.value = previewHtml.value
-          ? '报告已生成，可在下方预览或前往“数据分类分级报告”页签查看/下载'
-          : '报告已生成（HTML 预览不可用），请在报告列表下载'
+        // 报告统一为 Word 格式，不支持浏览器内嵌预览
+        previewHtml.value = ''
+        genProgress.value = '报告已生成，请通过「下载报告」获取 Word 文档'
         reportReady.value = true
         ElMessage.success('报告生成成功')
         return
@@ -1951,41 +1801,7 @@ async function pollPreview(reportId: number) {
 }
 
 /** 下载已生成的评估报告（报告在报告中心，类型为 data_security_risk） */
-async function downloadAssessmentReport(row: RiskAssessment) {
-  if (!row.report_id || row.report_status !== 'completed') {
-    // 尚未生成报告：进入编辑器生成后再下载
-    ElMessage.info('该评估单尚未生成报告，正在进入评估单生成…')
-    await openEditor(row.id)
-    step.value = 3
-    await nextTick()
-    await handleGenerate()
-    return
-  }
-  try {
-    await downloadReport(row.report_id)
-  } catch (e: any) {
-    ElMessage.error(e?.message || '报告下载失败')
-  }
-}
 
-async function removeAssessment(row: RiskAssessment) {
-  try {
-    await ElMessageBox.confirm(
-      `确认删除评估「${row.assessment_no}」？已生成的报告不会被删除。`,
-      '删除确认',
-      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
-    )
-  } catch {
-    return
-  }
-  try {
-    await deleteRiskAssessment(row.id)
-    ElMessage.success('已删除')
-    fetchList()
-  } catch (e: any) {
-    ElMessage.error(e?.message || '删除失败')
-  }
-}
 
 function formatTime(v?: string | null) {
   if (!v) return '—'

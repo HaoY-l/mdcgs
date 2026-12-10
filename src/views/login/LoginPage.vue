@@ -115,6 +115,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { login, ldapLogin } from '@/api/auth'
+import { loadLevels, loadLevelDisplayMode } from '@/composables/useLevels'
 import { getLicenseInfo, activateLicense, deactivateLicense, getBranding, type LicenseInfo } from '@/api/system'
 import { useUserStore } from '@/store/user'
 
@@ -209,6 +210,11 @@ async function handleLogin() {
     }
     const mustChangePassword = res.data?.must_change_password === 1
     await userStore.fetchUserInfo()
+
+    // 登录后加载分级数据与模版级别形态
+    // （useLevels 的模块级自动加载发生在登录之前，会 401，导致全站级别显示退回编码）
+    loadLevels(true)
+    loadLevelDisplayMode(true)
 
     if (mustChangePassword) {
       router.push('/force-change-password')

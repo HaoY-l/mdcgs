@@ -105,7 +105,7 @@
             <template #default="{ row }">
               <span v-if="row.level" class="level-badge" :style="getLevelBadgeStyle(row.level)"
                 :title="row.upgrade > 0 ? `原等级: ${row.base_level} → 现等级: ${row.level} ↑+${row.upgrade}` : `等级: ${row.level}`">
-                {{ row.level }}<span v-if="row.upgrade > 0" class="upgrade-indicator">↑+{{ row.upgrade }}</span><span v-if="row.is_manual_locked" style="margin-left:4px">🔒</span>
+                {{ row.level_display || levelLabel(row.level) }}<span v-if="row.upgrade > 0" class="upgrade-indicator">↑+{{ row.upgrade }}</span><span v-if="row.is_manual_locked" style="margin-left:4px">🔒</span>
               </span>
               <span v-else style="color:var(--fg-placeholder)">-</span>
             </template>
@@ -184,7 +184,7 @@
           <el-table-column prop="name" label="规则名称" min-width="130" show-overflow-tooltip />
           <el-table-column prop="level_code" label="基础级别" width="90" align="center">
             <template #default="{ row }">
-              <el-tag size="small" effect="plain">{{ row.level_code }}</el-tag>
+              <el-tag size="small" effect="plain">{{ levelLabel(row.level_code) }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column label="敏感字段条件" width="150" align="center">
@@ -218,13 +218,13 @@
           <span style="word-break:break-all">{{ changeLevelForm.table_name }}</span>
         </el-form-item>
         <el-form-item label="当前等级">
-          <el-tag size="small" :style="getLevelBadgeStyle(changeLevelForm.current_level)">{{ changeLevelForm.current_level }}</el-tag>
+          <el-tag size="small" :style="getLevelBadgeStyle(changeLevelForm.current_level)">{{ levelLabel(changeLevelForm.current_level) }}</el-tag>
           <span v-if="changeLevelForm.upgrade > 0" class="upgrade-indicator" style="margin-left:6px">↑+{{ changeLevelForm.upgrade }}</span>
-          <span v-if="changeLevelForm.upgrade > 0" style="margin-left:8px;font-size:12px;color:var(--fg-placeholder)">(原等级: {{ changeLevelForm.base_level }})</span>
+          <span v-if="changeLevelForm.upgrade > 0" style="margin-left:8px;font-size:12px;color:var(--fg-placeholder)">(原等级: {{ levelLabel(changeLevelForm.base_level) }})</span>
         </el-form-item>
         <el-form-item label="新等级" required>
           <el-select v-model="changeLevelForm.new_level" placeholder="请选择新的等级" style="width:100%">
-            <el-option v-for="l in systemLevelOptions" :key="l" :label="l" :value="l" />
+            <el-option v-for="l in systemLevelOptions" :key="l" :label="levelLabel(l)" :value="l" />
           </el-select>
           <div class="form-hint">
             变更的是该表的聚合级别（系统数据分级），与页面自定义的等级规则无关。
@@ -310,10 +310,11 @@ import { getLevels } from '@/api/classification'
 import client from '@/api/client'
 import { cssVar } from '@/utils/css-var'
 import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT, onThemeChange, gradient } from '@/utils/chart-palette'
-import { adaptColorForTheme, chartLevelColor } from '@/utils/color'
+import { chartLevelColor } from '@/utils/color'
 import { levelTextColor, levelChartColor, levelColor } from '@/utils/level-colors'
+import { levelColorMap as sharedLevelColorMap } from '@/composables/useLevels'
 import { changeTableLevel } from '@/api/task'
-import { activeLevels } from '@/composables/useLevels'
+import { activeLevels, levelLabel, levelDisplayMode } from '@/composables/useLevels'
 
 // ===== 状态 =====
 const pageLoading = ref(false)
@@ -400,7 +401,14 @@ const statCards = reactive([
 ])
 
 // 级别颜色映射
-const levelColorMap = ref<Record<string, string>>({})
+// 级别颜色映射：★ 取共享 store（data_level.color 为唯一真值）★
+const levelColorMap = computed(() => {
+  const m: Record<string, string> = {}
+  for (const [code, color] of Object.entries(sharedLevelColorMap.value)) {
+    m[code] = color
+  }
+  return m
+})
 
 // 系统数据分级选项（L0~L9）。
 // 「变更表聚合级别」写的是 TableAggregationLevel.aggregation_level_code_manual，
@@ -429,20 +437,12 @@ function getLevelBadgeStyle(level: string): Record<string, string> {
 
 // ===== 数据加载 =====
 async function loadLevelColors() {
+  // 级别颜色统一由共享 store（data_level.color）提供，这里只取级别规则
   try {
     const res = await getLevels()
-    const data = res.data || []
-    levelRules.value = data
-    for (const l of data) {
-      if (l.level_code && l.color) {
-        levelColorMap.value[l.level_code] = l.color
-      }
-    }
+    levelRules.value = res.data || []
   } catch {
-    levelColorMap.value = { L1: '#818CF8', L2: '#4F46E5', L3: '#312E81', L4: '#312E81', L5: '#312E81' }
-    for (const k of Object.keys(levelColorMap.value)) {
-      levelColorMap.value[k] = adaptColorForTheme(levelColorMap.value[k])
-    }
+    levelRules.value = []
   }
 }
 
@@ -516,8 +516,8 @@ function renderCharts(chartData: any) {
         emphasis: { label: { show: true, fontSize: 14, fontWeight: 'bold' } },
         itemStyle: { borderRadius: 4, borderColor: CHART_BG.surface(), borderWidth: 1 },
         data: dist.map((d: any) => ({
-          name: d.level_code, value: d.count,
-          itemStyle: { color: gradient(levelChartColor(d.level_code, d.color) || CHART_SEMANTIC.neutral(), 0.95, 0.72) },
+          name: d.level_display || levelLabel(d.level_code), value: d.count,
+          itemStyle: { color: gradient(levelChartColor(d.level_code, sharedLevelColorMap.value[d.level_code] || d.color) || CHART_SEMANTIC.neutral(), 0.95, 0.72) },
         })),
       }],
     }, true)
@@ -558,14 +558,14 @@ function renderCharts(chartData: any) {
     levelSensitivityChart.setOption({
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: cssVar('--bg-tooltip'), borderColor: cssVar('--border-sidebar'), textStyle: { color: CHART_TEXT.onTooltip(), fontSize: 12 }, formatter: '{b}: {c} 表' },
       grid: { left: 50, right: 16, top: 16, bottom: 40 },
-      xAxis: { type: 'category', data: detail.map((d: any) => d.level_code), axisLine: { show: false }, axisLabel: { fontSize: 12, color: cssVar('--fg-subtle') } },
+      xAxis: { type: 'category', data: detail.map((d: any) => d.level_display || levelLabel(d.level_code)), axisLine: { show: false }, axisLabel: { fontSize: 12, color: cssVar('--fg-subtle') } },
       yAxis: { type: 'value', splitLine: { lineStyle: { color: cssVar('--border-subtle'), type: 'dashed' } }, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle') } },
       series: [
         { name: '敏感表数量', type: 'bar', barWidth: 36, borderRadius: [4, 4, 0, 0],
           // x 轴已是级别维度 → 颜色冗余编码级别，用分级色阶而非单一语义红
           data: detail.map((d: any) => ({
             value: d.sensitive || 0,
-            itemStyle: { color: gradient(levelChartColor(d.level_code, d.color) || CHART_SEMANTIC.sensitive(), 0.92, 0.55) },
+            itemStyle: { color: gradient(levelChartColor(d.level_code, sharedLevelColorMap.value[d.level_code] || d.color) || CHART_SEMANTIC.sensitive(), 0.92, 0.55) },
           })) },
       ],
     }, true)
@@ -725,7 +725,7 @@ function handleViewDetail(row: any) {
 function handleExportCSV() {
   if (!tableData.value.length) { ElMessage.warning('暂无数据可导出'); return }
   const headers = ['资产', '库', '表名', '等级', '是否敏感', '字段总数', '敏感字段数', '分类标签', '所属任务']
-  const rows = tableData.value.map((r: any) => [r.asset_name, r.database_name, r.table_name, r.level, r.is_sensitive ? '是' : '否', r.field_count, r.sensitive_count, (r.categories || []).join('; '), r.task_name])
+  const rows = tableData.value.map((r: any) => [r.asset_name, r.database_name, r.table_name, r.level_display || levelLabel(r.level), r.is_sensitive ? '是' : '否', r.field_count, r.sensitive_count, (r.categories || []).join('; '), r.task_name])
   const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n')
   const blob = new Blob(['﻿' + csvContent], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)

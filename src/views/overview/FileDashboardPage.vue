@@ -96,7 +96,9 @@
                 <el-table :data="row.sensitive_types_detail" size="small" border>
                   <el-table-column prop="sensitive_type" label="敏感类型" min-width="150" />
                   <el-table-column prop="total_count" label="数量" min-width="100" align="center" />
-                  <el-table-column prop="level" label="等级" min-width="100" align="center" />
+                  <el-table-column label="等级" min-width="100" align="center">
+                    <template #default="{ row }">{{ row.level_display || (row.level ? levelLabel(row.level) : '-') }}</template>
+                  </el-table-column>
                 </el-table>
               </div>
               <div v-else class="expand-empty">无敏感数据</div>
@@ -135,7 +137,7 @@
           </el-table-column>
           <el-table-column prop="aggregation_level" label="聚合等级" min-width="280" show-overflow-tooltip>
             <template #default="{ row }">
-              <span v-if="row.aggregation_level" class="aggregation-text">{{ row.aggregation_level }}</span>
+              <span v-if="row.aggregation_level" class="aggregation-text">{{ row.aggregation_level_display || levelLabel(row.aggregation_level) }}</span>
               <span v-else>-</span>
             </template>
           </el-table-column>
@@ -162,6 +164,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getFileDashboardStatistics, getFileDashboardFiles, getFileDirectoryOptions } from '@/api/overview'
+import { levelLabel } from '@/composables/useLevels'
 import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT } from '@/utils/chart-palette'
 
 // 状态

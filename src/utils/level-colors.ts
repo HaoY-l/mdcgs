@@ -160,3 +160,21 @@ export function levelTextOnSurface(code?: string | null, dbColor?: string | null
   }
   return hex
 }
+
+
+/**
+ * 去掉分类路径各段末尾的级别标记（如 "其他数据 [L1]" → "其他数据"）。
+ *
+ * 历史数据里 AI 曾把级别标记一起写进 category_path（候选列表拼接导致），
+ * 展示时统一剥掉；后端新产生的数据已不再带该标记。
+ */
+const LEVEL_SUFFIX_RE = /\s*[\[\(（]\s*[Ll]\d{1,2}\s*[\]\)）]\s*$/
+
+export function stripLevelSuffix(path: string): string {
+  if (!path) return ''
+  return path
+    .split('>')
+    .map((seg) => seg.trim().replace(LEVEL_SUFFIX_RE, '').trim())
+    .filter(Boolean)
+    .join(' > ')
+}

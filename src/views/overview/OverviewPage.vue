@@ -104,6 +104,7 @@
 </template>
 
 <script setup lang="ts">
+import { levelLabel } from '@/composables/useLevels'
 import { ref, reactive, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import * as echarts from 'echarts'
 import { ElMessage } from 'element-plus'
@@ -176,7 +177,7 @@ function switchChartAssetType(type: string) {
   fetchAppSystemDist()
 }
 
-const trendRange = ref('30')
+const trendRange = ref('7')
 const trendChartRef = ref<HTMLElement | null>(null)
 const typeRatioChartRef = ref<HTMLElement | null>(null)
 const levelRatioChartRef = ref<HTMLElement | null>(null)
@@ -298,7 +299,7 @@ async function fetchLevelRatio() {
         emphasis: { label: { show: true, fontSize: 13 } },
         itemStyle: { borderRadius: 4, borderColor: CHART_BG.surface(), borderWidth: 1 },
         data: data.map((d: any, i: number) => ({
-          name: d.level_code || '',
+          name: d.level_display || levelLabel(d.level_code),
           value: d.count,
           itemStyle: {
             color: gradient(levelChartColor(d.level_code, levelColorMap.value[d.level_code]) || seqColor(i), 0.95, 0.72),

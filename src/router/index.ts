@@ -176,6 +176,18 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '报告中心', icon: 'Document' },
       },
       {
+        path: 'reports/classification',
+        name: 'ClassificationReport',
+        component: () => import('@/views/reports/ClassificationReportPage.vue'),
+        meta: { title: '数据分类分级综合报告', hidden: true },
+      },
+      {
+        path: 'reports/risk',
+        name: 'RiskAssessmentReport',
+        component: () => import('@/views/reports/RiskAssessmentPage.vue'),
+        meta: { title: '数据安全风险评估报告', hidden: true },
+      },
+      {
         path: 'audit',
         name: 'AuditLog',
         component: () => import('@/views/audit/AuditLogPage.vue'),

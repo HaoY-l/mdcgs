@@ -37,19 +37,21 @@
             </el-tag>
           </el-tooltip>
         </div>
-        <div class="info-item">
-          <span class="info-label">进度</span>
-          <el-progress
-            :percentage="taskDetail.progress || 0"
-            :stroke-width="18"
-            :text-inside="true"
-            style="width: 200px"
-          />
-        </div>
         <div class="info-item" v-if="taskDetail.current_step">
           <span class="info-label">当前步骤</span>
           <span class="info-value">{{ taskDetail.current_step }}</span>
         </div>
+      </div>
+      <div
+        class="info-stats"
+        v-if="taskDetail.status === 'running' || taskDetail.status === 'pending' || taskDetail.status === 'queued'"
+      >
+        <el-progress
+          :percentage="taskDetail.progress || 0"
+          :stroke-width="18"
+          :text-inside="true"
+          style="width: 100%; max-width: 400px"
+        />
       </div>
       <div class="info-stats">
         <div class="stat-item">
@@ -61,11 +63,11 @@
           <span class="stat-label">已处理</span>
         </div>
         <div class="stat-item">
-          <span class="stat-value">{{ taskStats.sensitive_tables ?? 0 }}</span>
+          <span class="stat-value">{{ statsData.sensitive_tables ?? 0 }}</span>
           <span class="stat-label">敏感表</span>
         </div>
         <div class="stat-item">
-          <span class="stat-value">{{ taskStats.classified_fields ?? 0 }}</span>
+          <span class="stat-value">{{ statsData.classified_fields ?? 0 }}</span>
           <span class="stat-label">已分类字段</span>
         </div>
       </div>
@@ -91,7 +93,7 @@
             <el-table-column prop="comment" label="注释" min-width="160" />
             <el-table-column label="聚合级别" min-width="100" align="center">
               <template #default="{ row }">
-                <el-tag size="small" effect="plain">{{ row.aggregation_level || '-' }}</el-tag>
+                <el-tag size="small" effect="plain">{{ row.aggregation_level ? levelLabel(row.aggregation_level) : '-' }}</el-tag>
               </template>
             </el-table-column>
             <el-table-column label="是否敏感" min-width="90" align="center">
@@ -152,7 +154,7 @@
               clearable
               size="small"
               style="width: 140px; margin-right: 8px"
-              @input="resetColumnFilter"
+              @input="debouncedResetColumnFilter"
             />
             <el-select
               v-model="columnAssetFilter"
@@ -208,7 +210,7 @@
               clearable
               size="small"
               style="width: 120px; margin-right: 8px"
-              @input="resetColumnFilter"
+              @input="debouncedResetColumnFilter"
             />
             <el-input
               v-model="commentFilter"
@@ -216,7 +218,7 @@
               clearable
               size="small"
               style="width: 120px; margin-right: 8px"
-              @input="resetColumnFilter"
+              @input="debouncedResetColumnFilter"
             />
             <el-select
               v-model="isSensitiveFilter"
@@ -380,7 +382,7 @@
                   class="level-badge"
                   :style="getLevelBadgeStyle(row.level)"
                 >
-                  {{ row.level }}
+                  {{ levelLabel(row.level) }}
                 </span>
                 <span v-else style="color:var(--fg-placeholder)">-</span>
               </template>
@@ -428,8 +430,8 @@
               <el-option label="系统分类确认" value="system" />
               <el-option label="AI分类确认" value="ai" />
             </el-select>
-            <el-button size="small" type="success" @click="handleBatchConfirm">批量确认</el-button>
-            <el-button size="small" type="warning" @click="handleBatchChange">批量变更</el-button>
+            <el-button size="small" type="success" @click="handleBatchConfirm" :loading="batchOperating" :disabled="batchOperating">批量确认</el-button>
+            <el-button size="small" type="warning" @click="handleBatchChange" :loading="batchOperating" :disabled="batchOperating">批量变更</el-button>
           </div>
           <div class="pagination-wrapper" v-if="columnTotal > 0">
             <el-pagination
@@ -437,7 +439,7 @@
               :page-size="columnPageSize"
               :total="columnTotal"
               layout="total, sizes, prev, pager, next, jumper"
-              :page-sizes="[10, 20, 50, 100]"
+              :page-sizes="[10, 20, 50, 100, 500, 1000]"
               @size-change="handleColumnSizeChange"
               @current-change="handleColumnPageChange"
             />
@@ -552,7 +554,18 @@
     </el-card>
 
     <!-- 变更弹窗 -->
-    <el-dialog v-model="showChangeDialog" title="变更字段" width="550px">
+    <el-dialog
+      v-model="showChangeDialog"
+      :title="batchChangeCount > 1 ? `批量变更字段（${batchChangeCount} 个）` : '变更字段'"
+      width="550px"
+    >
+      <el-alert
+        v-if="batchChangeCount > 1"
+        :title="`批量变更模式：将对 ${batchChangeCount} 个字段生效`"
+        type="info"
+        :closable="false"
+        style="margin-bottom: 16px"
+      />
       <el-form :model="changeForm" label-width="100px">
         <el-form-item label="当前分类">
           <el-input :model-value="changeForm.current_category" disabled />
@@ -575,7 +588,10 @@
           <el-input :model-value="changeForm.new_type_name || '选择分类后自动带出'" disabled />
         </el-form-item>
         <el-form-item label="将设为级别">
-          <el-input :model-value="changeForm.new_level_code || '选择分类后自动带出'" disabled />
+          <el-input
+            :model-value="changeForm.new_level_code ? levelLabelWithCode(changeForm.new_level_code) : '选择分类后自动带出'"
+            disabled
+          />
         </el-form-item>
         <el-form-item label="脱敏方式">
           <el-select v-model="changeForm.masking_rule_id" placeholder="请选择(可选)" clearable style="width: 100%">
@@ -616,7 +632,7 @@
             <el-option
               v-for="lv in levelOptions"
               :key="lv.id"
-              :label="lv.level_code"
+              :label="levelLabel(lv.level_code)"
               :value="lv.level_code"
             />
           </el-select>
@@ -669,7 +685,7 @@
           <div class="confirm-option-body">
             <span class="confirm-option-type">{{ confirmDialogRow.system_type }}</span>
             <span class="confirm-option-detail">
-              级别: {{ confirmDialogRow.level_code || '-' }} | 敏感: {{ confirmDialogRow.is_sensitive ? '是' : '否' }}
+              级别: {{ confirmDialogRow.level_code ? levelLabel(confirmDialogRow.level_code) : '-' }} | 敏感: {{ confirmDialogRow.is_sensitive ? '是' : '否' }}
             </span>
           </div>
         </div>
@@ -688,7 +704,7 @@
           <div class="confirm-option-body">
             <span class="confirm-option-type">{{ getAiParentChild(confirmDialogRow.ai_category) }}</span>
             <span class="confirm-option-detail">
-              级别: {{ getAiLevelFromCategory(confirmDialogRow.ai_category) }} | 敏感: {{ getAiSensitiveFromCategory(confirmDialogRow.ai_category) ? '是' : '否' }}
+              级别: {{ levelLabel(getAiLevelFromCategory(confirmDialogRow.ai_category)) || '-' }} | 敏感: {{ getAiSensitiveFromCategory(confirmDialogRow.ai_category) ? '是' : '否' }}
             </span>
           </div>
         </div>
@@ -764,9 +780,9 @@ import { ElMessage, ElMessageBox, type TabPaneName } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import {
   getTaskDetail,
-  getTaskProgress,
   getTaskTables,
   getTaskColumns,
+  getTaskFilterOptions,
   getColumnResult,
   getColumnSample,
   confirmResult,
@@ -786,7 +802,21 @@ import {
   compareHistory,
 } from '@/api/task'
 import { getMaskingRules, getEncryptionTypes } from '@/api/classification'
-import { loadLevels, levels as sharedLevels } from '@/composables/useLevels'
+import {
+  loadLevels,
+  levels as sharedLevels,
+  levelLabel,
+  levelLabelWithCode,
+  levelColorMap as sharedLevelColorMap,
+} from '@/composables/useLevels'
+import {
+  taskStatusLabel as statusLabel,
+  taskStatusTag as statusTag,
+  taskExecuteTypeLabel as executeTypeLabel,
+  taskExecuteTypeTag as executeTypeTag,
+  fullAiCategory as getFullAiCategory,
+} from '@/composables/useTaskCommon'
+import { stripLevelSuffix } from '@/utils/level-colors'
 import { confirmMask, confirmEncrypt } from '@/api/task'
 import { getSettings } from '@/api/system'
 import * as echarts from 'echarts'
@@ -811,37 +841,7 @@ const taskStats = reactive({
 })
 
 // 状态映射
-const statusMap: Record<string, { label: string; tag: string }> = {
-  pending: { label: '待执行', tag: 'info' },
-  running: { label: '执行中', tag: 'warning' },
-  completed: { label: '已完成', tag: 'success' },
-  stopped: { label: '已停止', tag: '' },
-  failed: { label: '执行失败', tag: 'danger' },
-}
-
-function statusLabel(status: string): string {
-  return statusMap[status]?.label || status
-}
-
-function statusTag(status: string): 'success' | 'warning' | 'info' | 'danger' | 'primary' | undefined {
-  const tag = statusMap[status]?.tag
-  return (tag || 'info') as 'success' | 'warning' | 'info' | 'danger' | 'primary' | undefined
-}
-
-const executeTypeMap: Record<string, { label: string; tag: string }> = {
-  immediate: { label: '立即执行', tag: '' },
-  scheduled: { label: '定时执行', tag: 'primary' },
-  periodic: { label: '周期执行', tag: 'success' },
-}
-
-function executeTypeLabel(type: string): string {
-  return executeTypeMap[type]?.label || type
-}
-
-function executeTypeTag(type: string): 'success' | 'warning' | 'info' | 'danger' | 'primary' | undefined {
-  const tag = executeTypeMap[type]?.tag
-  return (tag || 'info') as 'success' | 'warning' | 'info' | 'danger' | 'primary' | undefined
-}
+// 状态 / 执行方式映射：与文件分类任务页共用（useTaskCommon）
 
 function tableStatusLabel(status: string): string {
   const m: Record<string, string> = { pending: '待处理', processing: '处理中', completed: '已完成', skipped: '已跳过' }
@@ -868,8 +868,9 @@ function levelTag(level: string): 'success' | 'warning' | 'info' | 'danger' | 'p
   return 'info'
 }
 
-// 级别颜色映射
-const levelColorMap = ref<Record<string, string>>({})
+// 级别颜色映射：★ 取共享 store（data_level.color 为唯一真值）★
+// 在「数据分级」页改了颜色，这里立即跟着变
+const levelColorMap = computed(() => sharedLevelColorMap.value)
 
 // ========== AI分类解析辅助函数 ==========
 // 是否仅用模版分类数据（从系统设置获取）
@@ -892,7 +893,8 @@ function getDisplayAiCategory(aiCategory: any): string {
     const data = typeof aiCategory === 'string' ? JSON.parse(aiCategory) : aiCategory
     // 如果没匹配到模板（unmatched=true），但有category_path，则解析显示
     if (data.unmatched) {
-      const path = data.category_path || ''
+      // 剥离历史数据里误带的级别标记（如 "[L1]"）
+      const path = stripLevelSuffix(data.category_path || '')
       if (path && path !== '无') {
         // 格式是 "无 > 子类"，提取子类显示
         const parts = path.split('>').filter(Boolean)
@@ -922,56 +924,6 @@ function getDisplayAiCategory(aiCategory: any): string {
 }
 
 // 获取完整的AI分类信息（用于tooltip），显示父类和子类
-function getFullAiCategory(aiCategory: any): string {
-  if (!aiCategory || aiCategory === '{}') return ''
-  try {
-    const data = typeof aiCategory === 'string' ? JSON.parse(aiCategory) : aiCategory
-    const parts: string[] = []
-
-    // 如果没匹配到模板（unmatched），但有category_path则解析显示
-    if (data.unmatched) {
-      const path = data.category_path || ''
-      if (path && path !== '无') {
-        const pathParts = path.split('>').filter(Boolean)
-        // 父类 = 第一个（可能是"无"）
-        const parentClass = pathParts[0] || '无'
-        // 子类从路径最后一部分提取（与表格显示保持一致）
-        const childClass = pathParts[pathParts.length - 1] || '无'
-        parts.push('父类: ' + parentClass)
-        parts.push('子类: ' + childClass)
-      } else {
-        parts.push('父类: 无')
-        parts.push('子类: ' + (data.data_type_name || '无'))
-      }
-      if (data.level_code) {
-        parts.push('级别: ' + data.level_code)
-      }
-      return parts.join(' | ')
-    }
-
-    const path = data.category_path || ''
-
-    if (path) {
-      const pathParts = path.split('>').filter(Boolean)
-      // 父类 = 第一个
-      const parentClass = pathParts[0] || ''
-      // 子类 = 最后一个（从路径提取，与表格显示保持一致）
-      const childClass = pathParts[pathParts.length - 1] || ''
-
-      parts.push('父类: ' + parentClass)
-      parts.push('子类: ' + childClass)
-    }
-
-    // 级别
-    if (data.level_code) {
-      parts.push('级别: ' + data.level_code)
-    }
-    return parts.join(' | ')
-  } catch {
-    return typeof aiCategory === 'string' ? aiCategory : ''
-  }
-}
-
 // 检查AI分类是否匹配到模板（用于判断是否能双击确认）
 function isAiCategoryMatched(aiCategory: any): boolean {
   if (!aiCategory || aiCategory === '{}') return false
@@ -1016,7 +968,7 @@ function getAiParentChild(aiCategory: any): string {
       return '父类: 无 | 子类: ' + (data.data_type_name || '无')
     }
 
-    const path = data.category_path || ''
+    const path = stripLevelSuffix(data.category_path || '')
 
     if (!path) {
       // 没有路径，有AI推荐类型
@@ -1066,25 +1018,8 @@ function getLevelBadgeStyle(level: string): Record<string, string> {
 }
 
 async function loadLevelColors() {
-  // 分级数据由 useLevels 单例加载（模块自动加载 + 本页调用共享同一请求），
-  // 这里只做本地颜色映射，不再单独请求 /levels
-  try {
-    await loadLevels()
-    const map: Record<string, string> = {}
-    for (const l of sharedLevels.value) {
-      if (l.level_code && l.color) {
-        map[l.level_code] = adaptColorForTheme(l.color)
-      }
-    }
-    levelColorMap.value = map
-  } catch {
-    // fallback
-    levelColorMap.value = {
-      'L1': '#0F766E',
-      'L2': '#B45309',
-      'L3': '#DC2626',
-    }
-  }
+  // 分级数据与颜色统一由 useLevels 单例提供（颜色真值 = data_level.color）
+  await loadLevels()
 }
 
 // 选项数据
@@ -1126,7 +1061,6 @@ async function handleChangeEncrypt(row: any, typeName: string) {
 }
 
 // 定时刷新
-let progressTimer: number | null = null
 
 async function fetchTaskDetail() {
   loading.value = true
@@ -1135,8 +1069,7 @@ async function fetchTaskDetail() {
     taskDetail.value = res.data || {}
     taskStats.total_tables = res.data?.total_tables ?? 0
     taskStats.processed_tables = res.data?.processed_tables ?? 0
-    taskStats.sensitive_tables = res.data?.sensitive_tables ?? 0
-    taskStats.classified_fields = res.data?.classified_fields ?? 0
+    // 敏感表数/已分类字段由 /statistics 提供（详情接口不再做实时统计）
     return res.data
   } finally {
     loading.value = false
@@ -1277,6 +1210,8 @@ const showConfirmDialog = ref(false)
 const confirmDialogRow = ref<any>(null)
 const confirmDialogSelected = ref<'system' | 'ai'>('system')
 const batchConfirmSource = ref<'system' | 'ai'>('system')
+// 批量操作进行中（大批量时耗时较长，防止重复点击）
+const batchOperating = ref(false)
 // 弹窗显示哪些选项：'both'/'system'/'ai'
 const confirmDialogShowSource = ref<'both' | 'system' | 'ai'>('both')
 // 双击确认是否跳过弹窗确认
@@ -1347,6 +1282,7 @@ async function handleBatchConfirm() {
   if (confirmable.length < selectedColumns.value.length) {
     ElMessage.warning(`已过滤 ${selectedColumns.value.length - confirmable.length} 个已确认的字段`)
   }
+  batchOperating.value = true
   try {
     const fields = confirmable.map((c: any) => ({
       asset_id: c.asset_id,
@@ -1361,115 +1297,82 @@ async function handleBatchConfirm() {
       ElMessage.error(res?.message || '批量确认失败')
     }
     selectedColumns.value = []
-    fetchColumns()
+    await fetchColumns()
   } catch (err: any) {
     ElMessage.error(err?.message || '批量确认失败')
+  } finally {
+    batchOperating.value = false
   }
 }
+
+// 批量变更计数（>1 表示处于批量模式，提交时走批量接口）
+const batchChangeCount = ref(0)
 
 async function handleBatchChange() {
   if (!selectedColumns.value.length) {
     ElMessage.warning('请先选择字段')
     return
   }
-  // 过滤出可以变更的字段（没有人工确认过的）
-  const changeable = selectedColumns.value.filter((c: any) => !c.manual_type)
-  if (!changeable.length) {
-    ElMessage.warning('所选字段均已变更或确认，无法再次变更')
-    return
+  // 人工确认过/已变更的字段同样允许再次变更（与单字段变更一致，不再过滤）
+  // 打开变更弹窗，用第一个字段作为"当前分类/当前级别"的展示模板
+  batchChangeCount.value = selectedColumns.value.length
+  openChangeDialog(selectedColumns.value[0])
+  ElMessage.info('请在变更弹窗中选择目标分类，提交后将对所选字段生效')
+}
+
+// 筛选选项（任务内固定，只加载一次）
+const columnFilterOptionsLoaded = ref(false)
+
+async function ensureColumnFilterOptions(force: boolean = false) {
+  if (columnFilterOptionsLoaded.value && !force) return
+  try {
+    const res = await getTaskFilterOptions(taskId)
+    const d: any = res.data || {}
+    assetOptions.value = d.assets || []
+    databasesByAsset.value = d.databases_by_asset || {}
+    tablesByDatabase.value = d.tables_by_database || {}
+
+    // 全量库/表列表（级联未命中时的回退值）
+    const allDbs = new Set<string>()
+    for (const list of Object.values(databasesByAsset.value)) {
+      for (const x of list as string[]) allDbs.add(x)
+    }
+    const allTbls = new Set<string>()
+    for (const list of Object.values(tablesByDatabase.value)) {
+      for (const x of list as string[]) allTbls.add(x)
+    }
+    databaseOptions.value = Array.from(allDbs).sort()
+    tableOptions.value = Array.from(allTbls).sort()
+
+    systemTypeOptions.value = d.system_types || []
+    manualTypeOptions.value = d.manual_types || []
+    columnFilterOptionsLoaded.value = true
+  } catch {
+    /* 忽略：筛选项加载失败不影响列表展示 */
   }
-  if (changeable.length < selectedColumns.value.length) {
-    ElMessage.warning(`已过滤 ${selectedColumns.value.length - changeable.length} 个已变更/确认的字段`)
+}
+
+/** AI 类型选项从当前页数据提取（AI 分类未启用时为空） */
+function updateAiTypeOptions(rows: any[]) {
+  const aiTypeMap = new Map<string, string>()  // key=显示名, value=原始JSON, 去重
+  for (const c of rows) {
+    if (c.ai_category) {
+      const display = getDisplayAiCategory(c.ai_category)
+      if (!aiTypeMap.has(display)) {
+        aiTypeMap.set(display, c.ai_category)
+      }
+    }
   }
-  // TODO: 批量变更需要选择目标类型
-  ElMessage.info('请在变更弹窗中选择目标类型')
+  aiCategoryOptions.value = Array.from(aiTypeMap.values()).sort()
 }
 
 async function fetchColumns() {
   columnsLoading.value = true
   try {
-    // 先用大page_size获取全部数据用于提取筛选选项
-    const allParams: Record<string, any> = { page: 1, page_size: 5000 }
-    if (columnKeyword.value.trim()) allParams.keyword = columnKeyword.value.trim()
-    if (columnAssetFilter.value) allParams.asset_name = columnAssetFilter.value
-    if (columnDatabaseFilter.value) allParams.database_name = columnDatabaseFilter.value
-    if (columnTableFilter.value) allParams.table_name = columnTableFilter.value
-    if (columnNameFilter.value.trim()) allParams.column_name = columnNameFilter.value.trim()
-    if (commentFilter.value.trim()) allParams.comment = commentFilter.value.trim()
-    if (isSensitiveFilter.value) allParams.is_sensitive = isSensitiveFilter.value
-    if (isMaskedFilter.value) allParams.is_masked = isMaskedFilter.value
-    if (isEncryptedFilter.value) allParams.is_encrypted = isEncryptedFilter.value
-    if (manualTypeStatus.value) allParams.manual_type_status = manualTypeStatus.value
-    if (manualTypeInput.value.trim()) allParams.manual_type_input = manualTypeInput.value.trim()
-    if (systemTypeStatus.value) allParams.system_type_status = systemTypeStatus.value
-    if (systemTypeInput.value.trim()) allParams.system_type_input = systemTypeInput.value.trim()
-    if (aiTypeStatus.value) allParams.ai_type_status = aiTypeStatus.value
-    if (aiTypeInput.value.trim()) allParams.ai_type_input = aiTypeInput.value.trim()
-    if (levelFilter.value) allParams.level_filter = levelFilter.value
+    // 筛选选项由独立接口提供（任务内固定，与翻页/筛选无关，无需每次重取）
+    await ensureColumnFilterOptions()
 
-    const allRes = await getTaskColumns(taskId, allParams)
-    const allData = allRes.data?.items || allRes.data || []
-
-    // 提取筛选选项（去重）并构建级联关系
-    const assets = new Set<string>()
-    const databases = new Set<string>()
-    const tables = new Set<string>()
-    const dbByAsset: Record<string, Set<string>> = {}
-    const tblByDb: Record<string, Set<string>> = {}
-
-    for (const c of allData) {
-      const asset = c.asset_name || ''
-      const db = c.database_name || ''
-      const tbl = c.table_name || ''
-
-      if (asset) assets.add(asset)
-      if (db) databases.add(db)
-      if (tbl) tables.add(tbl)
-
-      if (asset && db) {
-        if (!dbByAsset[asset]) dbByAsset[asset] = new Set()
-        dbByAsset[asset].add(db)
-      }
-
-      if (db && tbl) {
-        if (!tblByDb[db]) tblByDb[db] = new Set()
-        tblByDb[db].add(tbl)
-      }
-    }
-
-    assetOptions.value = Array.from(assets).sort()
-    databaseOptions.value = Array.from(databases).sort()
-    tableOptions.value = Array.from(tables).sort()
-
-    databasesByAsset.value = {}
-    for (const [asset, dbs] of Object.entries(dbByAsset)) {
-      databasesByAsset.value[asset] = Array.from(dbs).sort()
-    }
-
-    tablesByDatabase.value = {}
-    for (const [db, tbls] of Object.entries(tblByDb)) {
-      tablesByDatabase.value[db] = Array.from(tbls).sort()
-    }
-
-    // 提取系统类型/AI类型/人工类型的选项（用API原始字段名）
-    const sysTypes = new Set<string>()
-    const aiTypeMap = new Map<string, string>()  // key=显示名, value=原始JSON, 去重
-    const manTypes = new Set<string>()
-    for (const c of allData) {
-      if (c.data_type_name) sysTypes.add(c.data_type_name)
-      if (c.ai_category) {
-        const display = getDisplayAiCategory(c.ai_category)
-        if (!aiTypeMap.has(display)) {
-          aiTypeMap.set(display, c.ai_category)
-        }
-      }
-      if (c.data_type_name_manual) manTypes.add(c.data_type_name_manual)
-    }
-    systemTypeOptions.value = Array.from(sysTypes).sort()
-    aiCategoryOptions.value = Array.from(aiTypeMap.values()).sort()
-    manualTypeOptions.value = Array.from(manTypes).sort()
-
-    // 再获取当前分页数据用于显示
+    // 获取当前分页数据用于显示
     const params: Record<string, any> = { page: columnPage.value, page_size: columnPageSize.value }
     if (columnKeyword.value.trim()) params.keyword = columnKeyword.value.trim()
     if (columnAssetFilter.value) params.asset_name = columnAssetFilter.value
@@ -1511,6 +1414,9 @@ async function fetchColumns() {
       encrypted: col.is_encrypted,
       locked: col.is_locked,
     }))
+
+    // AI 类型选项从当前页提取（筛选项接口不返回 AI 类型）
+    updateAiTypeOptions(columns.value)
   } finally {
     columnsLoading.value = false
   }
@@ -1534,6 +1440,17 @@ function handleColumnSizeChange(size: number) {
 function resetColumnFilter() {
   columnPage.value = 1
   fetchColumns()
+}
+
+// 文本输入框防抖：原来 @input 每敲一个字符就发一次请求（10w 字段量级下每次 300~700ms，
+// 敲几个字符就并发发几个请求，还会抢数据库连接池）
+let _columnFilterTimer: number | null = null
+function debouncedResetColumnFilter() {
+  if (_columnFilterTimer) clearTimeout(_columnFilterTimer)
+  _columnFilterTimer = window.setTimeout(() => {
+    _columnFilterTimer = null
+    resetColumnFilter()
+  }, 400)
 }
 
 const changing = ref(false)
@@ -1596,9 +1513,27 @@ async function submitChange() {
     if (changeForm.encryption_type_id !== null) {
       payload.encryption_type_id = changeForm.encryption_type_id
     }
-    await changeResult(taskId, { asset_id: changeForm.asset_id!, database_name: changeForm.database_name, table_name: changeForm.table_name, column_name: changeForm.column_name }, payload)
-    ElMessage.success('变更已提交')
+    if (batchChangeCount.value > 1) {
+      // 批量变更：作用于全部所选字段（含已确认/已变更的）
+      const fields = selectedColumns.value.map((c: any) => ({
+        asset_id: c.asset_id,
+        database_name: c.database_name,
+        table_name: c.table_name,
+        column_name: c.column_name,
+      }))
+      const res: any = await batchChange(taskId, { fields, ...payload })
+      if (res?.code === 0) {
+        ElMessage.success(res?.message || `已变更 ${fields.length} 个字段`)
+      } else {
+        ElMessage.error(res?.message || '批量变更失败')
+      }
+    } else {
+      await changeResult(taskId, { asset_id: changeForm.asset_id!, database_name: changeForm.database_name, table_name: changeForm.table_name, column_name: changeForm.column_name }, payload)
+      ElMessage.success('变更已提交')
+    }
     showChangeDialog.value = false
+    batchChangeCount.value = 0
+    selectedColumns.value = []
     fetchColumns()
   } catch (err: any) {
     ElMessage.error(err?.response?.data?.message || err?.message || '变更失败')
@@ -1836,6 +1771,7 @@ const statsData = reactive({
   total_fields: 0,
   classified_fields: 0,
   sensitive_fields: 0,
+  sensitive_tables: 0,
   sensitive_ratio: '0%',
 })
 let chartInstance1: echarts.ECharts | null = null
@@ -1848,11 +1784,12 @@ async function fetchStatistics() {
     const stats = res.data || {}
     typeRatioChartData.labels = Object.keys(stats.type_distribution || {})
     typeRatioChartData.values = Object.values(stats.type_distribution || {})
-    levelDistChartData.labels = Object.keys(stats.level_distribution || {})
+    levelDistChartData.labels = Object.keys(stats.level_distribution || {}).map((c) => levelLabel(c))
     levelDistChartData.values = Object.values(stats.level_distribution || {})
     statsData.total_fields = stats.total_fields || 0
     statsData.classified_fields = stats.classified_fields || 0
     statsData.sensitive_fields = stats.sensitive_fields || 0
+    statsData.sensitive_tables = stats.sensitive_tables || 0
     statsData.sensitive_ratio = stats.sensitive_ratio || '0%'
     await nextTick()
     renderCharts()
@@ -2007,32 +1944,6 @@ function goBack() {
   router.push('/classification/tasks')
 }
 
-// 轮询进度
-function startProgressPolling() {
-  if (progressTimer) clearInterval(progressTimer)
-  progressTimer = window.setInterval(async () => {
-    if (taskDetail.value?.status === 'running') {
-      try {
-        const res = await getTaskProgress(taskId)
-        if (res.data) {
-          taskDetail.value.progress = res.data.progress ?? taskDetail.value.progress
-          taskDetail.value.current_step = res.data.current_step ?? taskDetail.value.current_step
-          taskStats.total_tables = res.data.total_tables ?? taskStats.total_tables
-          taskStats.processed_tables = res.data.processed_tables ?? taskStats.processed_tables
-          taskStats.sensitive_tables = res.data.sensitive_tables ?? taskStats.sensitive_tables
-          taskStats.classified_fields = res.data.classified_fields ?? taskStats.classified_fields
-          if (res.data.status && res.data.status !== 'running') {
-            taskDetail.value.status = res.data.status
-            fetchTaskDetail()
-          }
-        }
-      } catch {
-        // ignore polling errors
-      }
-    }
-  }, 5000)
-}
-
 async function refreshAll() {
   await Promise.all([
     fetchTaskDetail(), fetchTables(), fetchColumns(),
@@ -2058,13 +1969,14 @@ onMounted(async () => {
     loadLevelColors(),
     // 首次加载当前标签页的数据
     fetchTables(),
+    // 顶部信息栏的「敏感表数 / 已分类字段」来自统计接口（详情接口不再做实时统计）
+    fetchStatistics(),
   ])
-  startProgressPolling()
 })
 
 onUnmounted(() => {
   stopThemeWatch?.()
-  if (progressTimer) clearInterval(progressTimer)
+  if (_columnFilterTimer) clearTimeout(_columnFilterTimer)
   if (chartInstance1) chartInstance1.dispose()
   if (chartInstance2) chartInstance2.dispose()
 })
@@ -2073,6 +1985,13 @@ onUnmounted(() => {
 <style scoped>
 .info-card {
   margin-bottom: 0;
+}
+
+/* 字段结果表渲染优化：单页 500/1000 行时，让浏览器跳过屏幕外行的布局与绘制
+   （content-visibility 为浏览器原生渲染虚拟化，不改动表格结构与交互） */
+:deep(.el-table__body tr.el-table__row) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
 }
 
 .info-bar {

@@ -131,7 +131,7 @@
             <span class="result-stat-label">涉及资产</span>
           </div>
           <div class="result-stat">
-            <span class="result-stat-val" :style="{ color: levelColorMap[lastEvaluation.max_level?.toUpperCase()] }">{{ lastEvaluation.max_level }}</span>
+            <span class="result-stat-val" :style="{ color: levelColorMap[lastEvaluation.max_level?.toUpperCase()] }">{{ levelLabel(lastEvaluation.max_level) }}</span>
             <span class="result-stat-label">最高级别</span>
           </div>
           <div class="result-stat">
@@ -154,12 +154,12 @@
           </el-table-column>
           <el-table-column label="基础级" width="70" align="center">
             <template #default="{ row }">
-              <el-tag size="small" :style="{ backgroundColor: levelColorMap[row.base_level?.toUpperCase()], color: levelTextColor(row.base_level?.toUpperCase()), border: 'none' }">{{ row.base_level }}</el-tag>
+              <el-tag size="small" :style="{ backgroundColor: levelColorMap[row.base_level?.toUpperCase()], color: levelTextColor(row.base_level?.toUpperCase()), border: 'none' }">{{ levelLabel(row.base_level) }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column label="建议级" width="70" align="center">
             <template #default="{ row }">
-              <el-tag size="small" :style="{ backgroundColor: levelColorMap[row.suggested_level?.toUpperCase()], color: levelTextColor(row.suggested_level?.toUpperCase()), border: 'none' }">{{ row.suggested_level }}</el-tag>
+              <el-tag size="small" :style="{ backgroundColor: levelColorMap[row.suggested_level?.toUpperCase()], color: levelTextColor(row.suggested_level?.toUpperCase()), border: 'none' }">{{ levelLabel(row.suggested_level) }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column label="升级" width="55" align="center">
@@ -202,7 +202,7 @@
           <el-table-column prop="data_type" label="数据类型" min-width="130" />
           <el-table-column prop="base_level" label="基础级别" width="90" align="center">
             <template #default="{ row }">
-              <el-tag size="small" :type="levelTagType(row.base_level)">{{ row.base_level }}</el-tag>
+              <el-tag size="small" :type="levelTagType(row.base_level)">{{ levelLabel(row.base_level) }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column prop="threshold_1k" label="梯度1" width="85" align="center">
@@ -360,7 +360,7 @@
             <span>参与字段：<strong>{{ lastEvaluation.total_fields?.toLocaleString() }}</strong> 条</span>
             <span>数据总量：<strong>{{ lastEvaluation.total_data_length?.toLocaleString() }}</strong> 条</span>
             <span>涉及资产：<strong>{{ lastEvaluation.total_assets }}</strong> 个</span>
-            <span>最高级别：<el-tag size="small" :type="levelTagType(lastEvaluation.max_level)">{{ lastEvaluation.max_level }}</el-tag></span>
+            <span>最高级别：<el-tag size="small" :type="levelTagType(lastEvaluation.max_level)">{{ levelLabel(lastEvaluation.max_level) }}</el-tag></span>
             <span>触发升级：<strong style="color:var(--warning-text)">{{ lastEvaluation.upgraded_count }}</strong> 条</span>
           </div>
           <el-divider style="margin: 12px 0" />
@@ -381,12 +381,12 @@
               </el-table-column>
               <el-table-column label="基础级" width="65" align="center">
                 <template #default="{ row }">
-                  <el-tag size="small" :style="{ backgroundColor: levelColorMap[row.base_level?.toUpperCase()], color: levelTextColor(row.base_level?.toUpperCase()), border: 'none' }">{{ row.base_level }}</el-tag>
+                  <el-tag size="small" :style="{ backgroundColor: levelColorMap[row.base_level?.toUpperCase()], color: levelTextColor(row.base_level?.toUpperCase()), border: 'none' }">{{ levelLabel(row.base_level) }}</el-tag>
                 </template>
               </el-table-column>
               <el-table-column label="建议级" width="65" align="center">
                 <template #default="{ row }">
-                  <el-tag size="small" :style="{ backgroundColor: levelColorMap[row.suggested_level?.toUpperCase()], color: levelTextColor(row.suggested_level?.toUpperCase()), border: 'none' }">{{ row.suggested_level }}</el-tag>
+                  <el-tag size="small" :style="{ backgroundColor: levelColorMap[row.suggested_level?.toUpperCase()], color: levelTextColor(row.suggested_level?.toUpperCase()), border: 'none' }">{{ levelLabel(row.suggested_level) }}</el-tag>
                 </template>
               </el-table-column>
               <el-table-column prop="upgrade" label="升级" width="50" align="center">
@@ -459,7 +459,7 @@
               <div class="report-stat-label">涉及资产数</div>
             </div>
             <div class="report-stat">
-              <div class="report-stat-value" :style="{ color: levelColor(reportData.evaluation.max_level) }">{{ reportData.evaluation.max_level }}</div>
+              <div class="report-stat-value" :style="{ color: levelColor(reportData.evaluation.max_level) }">{{ levelLabel(reportData.evaluation.max_level) }}</div>
               <div class="report-stat-label">最高级别</div>
             </div>
             <div class="report-stat">
@@ -486,12 +486,12 @@
             </el-table-column>
             <el-table-column prop="base_level" label="基础级别" width="80" align="center">
               <template #default="{ row }">
-                <el-tag size="small" :type="levelTagType(row.base_level)">{{ row.base_level }}</el-tag>
+                <el-tag size="small" :type="levelTagType(row.base_level)">{{ levelLabel(row.base_level) }}</el-tag>
               </template>
             </el-table-column>
             <el-table-column prop="suggested_level" label="建议级别" width="80" align="center">
               <template #default="{ row }">
-                <el-tag size="small" type="warning">{{ row.suggested_level }}</el-tag>
+                <el-tag size="small" type="warning">{{ levelLabel(row.suggested_level) }}</el-tag>
               </template>
             </el-table-column>
             <el-table-column prop="upgrade" label="升级" width="60" align="center">
@@ -570,6 +570,11 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import * as echarts from 'echarts'
 import { getDirectory, getLevelRatio, getStatistics, getLevelDistribution } from '@/api/overview'
 import { getLevels, getTemplates, getCategoryTree } from '@/api/classification'
+import {
+  levelLabel,
+  levelColorMap as sharedLevelColorMap,
+  levels as sharedLevels,
+} from '@/composables/useLevels'
 import client from '@/api/client'
 import { getChartPalette, CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT, onThemeChange, seqGradient, seqColor, gradient } from '@/utils/chart-palette'
 import { cssVar } from '@/utils/css-var'
@@ -704,10 +709,13 @@ function getTrendColor(name: string): string {
   return colors[idx % colors.length]
 }
 
-// 级别颜色映射（用于表格中动态颜色，key归一化为大写）
+// 级别颜色映射（key 归一化为大写）
+// ★ 颜色真值统一取 data_level.color（共享 store）—— 在「数据分级」页改了颜色，这里立即跟着变
 const levelColorMap = computed(() => {
   const m: Record<string, string> = {}
-  levels.value.forEach(l => { m[l.level_code?.toUpperCase()] = l.color || '' })
+  levels.value.forEach((l: any) => {
+    m[l.level_code?.toUpperCase()] = sharedLevelColorMap.value[l.level_code] || l.color || ''
+  })
   return m
 })
 
@@ -780,9 +788,10 @@ interface LevelItem {
 const levels = ref<LevelItem[]>([])
 
 // 从级别列表构建 levelCode → LevelItem 的映射
+// ★ 用共享 store（useLevels）—— 在「数据分级」页改了颜色，这里立即跟着变
 const levelMap = computed(() => {
   const m: Record<string, LevelItem> = {}
-  levels.value.forEach(l => { m[l.level_code] = l })
+  sharedLevels.value.forEach((l: any) => { m[l.level_code] = l })
   return m
 })
 
@@ -790,7 +799,7 @@ const levelMap = computed(() => {
 const levelOptions = computed(() =>
   [...levels.value]
     .sort((a, b) => a.sort - b.sort)
-    .map(l => ({ label: l.level_code, value: l.level_code }))
+    .map(l => ({ label: levelLabel(l.level_code), value: l.level_code }))
 )
 
 // 最低级别代码
@@ -1039,7 +1048,7 @@ function levelTagType(level: string): 'success' | 'warning' | 'info' | 'danger' 
 
 /** 级别作为文字色展示（画在浅色卡片上）——压暗到 ≥4.5:1，色相不变 */
 function levelColor(level: string): string {
-  return levelTextOnSurface(level, levelMap.value[level]?.color)
+  return levelTextOnSurface(level, sharedLevelColorMap.value[level])
 }
 
 function dataGradeTagType(grade: string): 'success' | 'warning' | 'info' | 'danger' | 'primary' | undefined {
@@ -1083,13 +1092,16 @@ function getLevelOrder(level: string): number {
 // ===== 数据获取 =====
 // 分页获取所有字段，前端过滤出已分级的
 async function fetchDirectoryForEvaluation() {
+  // 数量分级只需要「有 level 的字段」。用 has_level=1 让后端在 SQL 层过滤，
+  // 避免为了几百条已分级字段把整个数据目录（10w+ 行）分页拉完 ——
+  // 那会触发上千次深翻页查询，耗时可达数小时。
   const allItems: any[] = []
   let page = 1
   const pageSize = 100
   let hasMore = true
 
   while (hasMore) {
-    const res = await getDirectory({ page, page_size: pageSize })
+    const res = await getDirectory({ page, page_size: pageSize, has_level: 1 })
     const items = res.data?.items || res.data || []
     allItems.push(...items)
     if (!items || items.length < pageSize) {
@@ -1099,7 +1111,7 @@ async function fetchDirectoryForEvaluation() {
     }
   }
 
-  // 前端过滤：只保留有 level 的字段
+  // 前端再过滤一次（防御性：确保只保留有 level 的字段）
   return allItems.filter((item: any) => item.level)
 }
 
@@ -1218,7 +1230,11 @@ async function fetchLevelCountChart() {
       }
     })
 
-    const chartData = sortedLevels.map(l => ({ level: l.level_code, count: levelAgg[l.level_code] || 0 }))
+    const chartData = sortedLevels.map(l => ({
+      level: levelLabel(l.level_code),        // 显示用（可能是名称）
+      level_code: l.level_code,             // 取色用（必须是编码）
+      count: levelAgg[l.level_code] || 0,
+    }))
     const ECHARTS_COLORS = getChartPalette()
     const valueLabel = chartTab.value === 'data' ? '数据量' : '字段数'
 
@@ -1234,7 +1250,7 @@ async function fetchLevelCountChart() {
         type: 'bar', data: chartData.map((d, i) => ({
           value: d.count,
           itemStyle: {
-            color: gradient(levelChartColor(d.level, levelColorMap.value[d.level]) || seqColor(i), 0.95, 0.72),
+            color: gradient(levelChartColor(d.level_code, levelColorMap.value[d.level_code?.toUpperCase()]) || seqColor(i), 0.95, 0.72),
             borderRadius: [4, 4, 0, 0],
           },
         })),
@@ -1399,21 +1415,36 @@ async function fetchDeptLevelChart() {
     // 颜色：优先用 levelColorMap，为缺失的 level 提供 ECharts 调色盘颜色
     const ECHARTS_COLORS = getChartPalette()
     const colors = levelCodes.map((lc: string, i: number) => {
-      const mapped = levelChartColor(lc)
+      // ★ 传入 data_level.color（真值），否则会用硬编码兜底色，不跟「数据分级」联动
+      const mapped = levelChartColor(lc, levelColorMap.value[lc?.toUpperCase()])
       if (mapped && mapped !== CHART_TEXT.subtle()) return mapped
       return ECHARTS_COLORS[i % ECHARTS_COLORS.length]
     })
     deptLevelChart?.setOption({
       title: { show: false },
       tooltip: { trigger: 'axis', backgroundColor: cssVar('--bg-tooltip'), borderColor: cssVar('--border-sidebar'), textStyle: { color: CHART_TEXT.onTooltip(), fontSize: 12 } },
-      legend: { show: true, bottom: 0, textStyle: { fontSize: 11, color: cssVar('--fg-subtle') }, itemWidth: 14, itemHeight: 10 },
-      grid: { left: 50, right: 16, top: 12, bottom: 36 },
-      xAxis: { type: 'category', data: names, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle'), rotate: names.length > 4 ? 25 : 0, interval: 0, overflow: 'truncate', width: 72 }, axisLine: { show: false } },
+      // 图例贴底、x 轴标签旋转后会往下探，grid 底部要留够空间，否则标签和图例会叠在一起
+      legend: { show: true, bottom: 0, itemGap: 14, textStyle: { fontSize: 11, color: cssVar('--fg-subtle') }, itemWidth: 14, itemHeight: 10 },
+      grid: { left: 50, right: 16, top: 12, bottom: 68 },
+      xAxis: {
+        type: 'category',
+        data: names,
+        axisLabel: {
+          fontSize: 11,
+          color: cssVar('--fg-subtle'),
+          rotate: names.length > 4 ? 30 : 0,
+          interval: 0,
+          overflow: 'truncate',
+          width: 72,
+          margin: 12,
+        },
+        axisLine: { show: false },
+      },
       yAxis: { type: 'value', splitLine: { lineStyle: { color: cssVar('--border-subtle'), type: 'dashed' } }, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle') } },
       series: levelCodes.map((lc: string, i: number) => {
         const isTop = i === levelCodes.length - 1
         return {
-          name: lc, type: 'bar', stack: 'total', barCategoryGap: '30%',
+          name: levelLabel(lc), type: 'bar', stack: 'total', barCategoryGap: '30%',
           data: groups.map((g: any) => g[lc] || 0),
           itemStyle: {
             color: colors[i],
@@ -1450,21 +1481,36 @@ async function fetchSystemLevelChart() {
     const names = groups.map((g: any) => g.group)
     const ECHARTS_COLORS = getChartPalette()
     const colors = levelCodes.map((lc: string, i: number) => {
-      const mapped = levelChartColor(lc)
+      // ★ 传入 data_level.color（真值），否则会用硬编码兜底色，不跟「数据分级」联动
+      const mapped = levelChartColor(lc, levelColorMap.value[lc?.toUpperCase()])
       if (mapped && mapped !== CHART_TEXT.subtle()) return mapped
       return ECHARTS_COLORS[i % ECHARTS_COLORS.length]
     })
     systemLevelChart?.setOption({
       title: { show: false },
       tooltip: { trigger: 'axis', backgroundColor: cssVar('--bg-tooltip'), borderColor: cssVar('--border-sidebar'), textStyle: { color: CHART_TEXT.onTooltip(), fontSize: 12 } },
-      legend: { show: true, bottom: 0, textStyle: { fontSize: 11, color: cssVar('--fg-subtle') }, itemWidth: 14, itemHeight: 10 },
-      grid: { left: 50, right: 16, top: 12, bottom: 36 },
-      xAxis: { type: 'category', data: names, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle'), rotate: names.length > 4 ? 25 : 0, interval: 0, overflow: 'truncate', width: 72 }, axisLine: { show: false } },
+      // 图例贴底、x 轴标签旋转后会往下探，grid 底部要留够空间，否则标签和图例会叠在一起
+      legend: { show: true, bottom: 0, itemGap: 14, textStyle: { fontSize: 11, color: cssVar('--fg-subtle') }, itemWidth: 14, itemHeight: 10 },
+      grid: { left: 50, right: 16, top: 12, bottom: 68 },
+      xAxis: {
+        type: 'category',
+        data: names,
+        axisLabel: {
+          fontSize: 11,
+          color: cssVar('--fg-subtle'),
+          rotate: names.length > 4 ? 30 : 0,
+          interval: 0,
+          overflow: 'truncate',
+          width: 72,
+          margin: 12,
+        },
+        axisLine: { show: false },
+      },
       yAxis: { type: 'value', splitLine: { lineStyle: { color: cssVar('--border-subtle'), type: 'dashed' } }, axisLabel: { fontSize: 11, color: cssVar('--fg-subtle') } },
       series: levelCodes.map((lc: string, i: number) => {
         const isTop = i === levelCodes.length - 1
         return {
-          name: lc, type: 'bar', stack: 'total', barCategoryGap: '30%',
+          name: levelLabel(lc), type: 'bar', stack: 'total', barCategoryGap: '30%',
           data: groups.map((g: any) => g[lc] || 0),
           itemStyle: {
             color: colors[i],
@@ -1694,7 +1740,7 @@ async function handleExecuteEvaluation() {
         if (sensitiveNum !== undefined && sensitiveNum > baseNum) {
           suggestedNum = sensitiveNum
           upgrade = sensitiveNum - baseNum
-          trigger = `特殊敏感信息，强制${sensitiveLevelCode}`
+          trigger = `特殊敏感信息，强制${levelLabel(sensitiveLevelCode)}`
           legalBasis = '《个人信息保护法》第28条'
         }
       }

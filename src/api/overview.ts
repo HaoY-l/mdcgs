@@ -1,24 +1,12 @@
 import client from './client'
 
 // ===== 数量分级 =====
-export async function getVolumeGradeRecords() {
-  return client.get('/volume-grade/records')
-}
-
-export async function saveVolumeGradeRecord(data: Record<string, any>) {
-  return client.post('/volume-grade/records', data)
-}
-
 export async function getVolumeGradeSchedule() {
   return client.get('/volume-grade/schedule')
 }
 
 export async function saveVolumeGradeSchedule(data: Record<string, any>) {
   return client.post('/volume-grade/schedule', data)
-}
-
-export async function executeVolumeGradeEvaluation() {
-  return client.post('/volume-grade/evaluate')
 }
 
 // ===== 概览统计 =====
@@ -49,6 +37,14 @@ export async function getCategoryRatio(params: Record<string, any> = {}) {
 // ===== 数据目录 =====
 export async function getDirectory(params: Record<string, any> = {}) {
   return client.get('/directory', { params })
+}
+
+/**
+ * 数据目录导出（CSV 流式下载）
+ * 后端直接生成 CSV 流，避免全表数据进内存；导出列与顺序由后端维护。
+ */
+export async function exportDirectory(params: Record<string, any> = {}) {
+  return client.get('/directory/export', { params, responseType: 'blob' })
 }
 
 // ===== 文件目录 =====

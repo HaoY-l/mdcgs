@@ -34,10 +34,6 @@ export async function deactivateTemplate(id: number) {
 }
 
 // ===== 分类目录 =====
-export async function getCategories(templateId: number, params: Record<string, any> = {}) {
-  return client.get(`/templates/${templateId}/categories`, { params })
-}
-
 export async function createCategory(templateId: number, data: Record<string, any>) {
   return client.post(`/templates/${templateId}/categories`, data)
 }
@@ -71,10 +67,6 @@ export async function deleteDataType(templateId: number, typeId: number) {
   return client.delete(`/templates/${templateId}/data-types/${typeId}`)
 }
 
-export async function associateFeature(templateId: number, typeId: number, data: Record<string, any>) {
-  return client.post(`/templates/${templateId}/data-types/${typeId}/features`, data)
-}
-
 // ===== 数据特征 =====
 export async function getFeatures(templateId: number, params: Record<string, any> = {}) {
   return client.get(`/templates/${templateId}/features`, { params })
@@ -92,64 +84,6 @@ export async function deleteFeature(templateId: number, featureId: number) {
   return client.delete(`/templates/${templateId}/features/${featureId}`)
 }
 
-export async function validateFeature(templateId: number, featureId: number) {
-  return client.post(`/templates/${templateId}/features/${featureId}/validate`)
-}
-
-export async function getFeatureDictionaries(templateId: number, featureId: number) {
-  return client.get(`/templates/${templateId}/features/${featureId}/dictionaries`)
-}
-
-// ===== 特征目录 =====
-export async function getFeatureDirectories(templateId: number) {
-  return client.get(`/templates/${templateId}/feature-directories`)
-}
-
-export async function createFeatureDirectory(templateId: number, data: Record<string, any>) {
-  return client.post(`/templates/${templateId}/feature-directories`, data)
-}
-
-export async function updateFeatureDirectory(templateId: number, dirId: number, data: Record<string, any>) {
-  return client.put(`/templates/${templateId}/feature-directories/${dirId}`, data)
-}
-
-export async function deleteFeatureDirectory(templateId: number, dirId: number) {
-  return client.delete(`/templates/${templateId}/feature-directories/${dirId}`)
-}
-
-// ===== 数据字典 =====
-export async function getDictionaries(templateId: number, params: Record<string, any> = {}) {
-  return client.get(`/templates/${templateId}/dictionaries`, { params })
-}
-
-export async function createDictionary(templateId: number, data: Record<string, any>) {
-  return client.post(`/templates/${templateId}/dictionaries`, data)
-}
-
-export async function updateDictionary(templateId: number, dictId: number, data: Record<string, any>) {
-  return client.put(`/templates/${templateId}/dictionaries/${dictId}`, data)
-}
-
-export async function deleteDictionary(templateId: number, dictId: number) {
-  return client.delete(`/templates/${templateId}/dictionaries/${dictId}`)
-}
-
-export async function getDictionaryValues(templateId: number, dictId: number) {
-  return client.get(`/templates/${templateId}/dictionaries/${dictId}/values`)
-}
-
-export async function createDictionaryValue(templateId: number, dictId: number, data: Record<string, any>) {
-  return client.post(`/templates/${templateId}/dictionaries/${dictId}/values`, data)
-}
-
-export async function updateDictionaryValue(templateId: number, dictId: number, valId: number, data: Record<string, any>) {
-  return client.put(`/templates/${templateId}/dictionaries/${dictId}/values/${valId}`, data)
-}
-
-export async function deleteDictionaryValue(templateId: number, dictId: number, valId: number) {
-  return client.delete(`/templates/${templateId}/dictionaries/${dictId}/values/${valId}`)
-}
-
 // ===== 数据分级 =====
 export async function getLevels() {
   return client.get('/levels')
@@ -163,21 +97,6 @@ export async function deleteLevel(id: number) {
   return client.delete(`/levels/${id}`)
 }
 
-export async function setLevelPriority(data: Record<string, any>) {
-  return client.put('/levels/priority', data)
-}
-
-export async function setLevelActive(id: number, isActive: boolean) {
-  return client.patch(`/levels/${id}/active`, { is_active: isActive ? 1 : 0 })
-}
-
-export async function enableRestrictedLevel(data: Record<string, any>) {
-  return client.post('/levels/restricted/enable', data)
-}
-
-export async function disableRestrictedLevel() {
-  return client.post('/levels/restricted/disable')
-}
 
 // ===== 脱敏规则 =====
 export async function getMaskingRules(params: Record<string, any> = {}) {
@@ -239,3 +158,65 @@ export async function importTemplateFromExcel(file: File) {
   })
 }
 
+// ===== AI 生成模板 =====
+
+/** 上传行业标准（+可选辅助标准）启动 AI 生成，返回草稿 token */
+export async function generateTemplateByAI(
+  file: File,
+  auxFiles: File[],
+  meta: {
+    name: string
+    description?: string
+    template_type?: string
+    extra_prompt?: string
+  }
+) {
+  const formData = new FormData()
+  formData.append('file', file)
+  auxFiles.forEach((f) => formData.append('aux_files', f))
+  formData.append('name', meta.name)
+  formData.append('description', meta.description || '')
+  formData.append('template_type', meta.template_type || 'custom')
+  formData.append('extra_prompt', meta.extra_prompt || '')
+  return client.post('/templates/ai/generate', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 300000,
+  })
+}
+
+/** 轮询 AI 生成状态 */
+export async function getAITemplateStatus(token: string) {
+  return client.get(`/templates/ai/generate/${token}`)
+}
+
+/** 把 AI 草稿保存为正式模板 */
+export async function createTemplateFromAI(data: {
+  token: string
+  name: string
+  description?: string
+  template_type?: string
+  is_active?: boolean
+}) {
+  return client.post('/templates/ai/create', data)
+}
+
+/** AI 生成记录（找回转后台生成的任务） */
+export async function getAITemplateHistory() {
+  return client.get('/templates/ai/history')
+}
+
+/** 删除一条 AI 生成记录 */
+export async function removeAITemplateHistory(token: string) {
+  return client.delete(`/templates/ai/history/${token}`)
+}
+
+
+/** 级别显示方式：code（显示 L1/L2）/ name（显示核心数据/重要数据） */
+export async function getLevelDisplayMode() {
+  return client.get('/levels/display-mode')
+}
+
+/** 保存级别显示方式（全局开关，立即生效） */
+export async function updateLevelDisplayMode(data: { display_mode: string }) {
+  return client.put('/levels/display-mode', data)
+}

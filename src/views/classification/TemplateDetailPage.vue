@@ -29,7 +29,6 @@
             <el-button type="primary" size="small" @click="openAddCategoryDialog()">
               <el-icon><Plus /></el-icon> 新增分类
             </el-button>
-            <!-- <el-button size="small" @click="handleImportCategories">导入目录</el-button> -->
           </div>
           <el-table
             :data="categoryTree"
@@ -65,7 +64,7 @@
                   size="small"
                   :style="{ color: getLevelText(row.level_code), border: 'none', fontWeight: 500, whiteSpace: 'nowrap' }"
                 >
-                  {{ row.level_code }}
+                  {{ levelLabel(row.level_code) }}
                 </el-tag>
                 <span v-else style="color: var(--fg-disabled)">-</span>
               </template>
@@ -181,7 +180,7 @@
                   size="small"
                   :style="{ color: getLevelText(row.level_code), border: 'none', whiteSpace: 'nowrap' }"
                 >
-                  {{ row.level_code }}
+                  {{ levelLabel(row.level_code) }}
                 </el-tag>
                 <span v-else style="color: var(--fg-disabled)">-</span>
               </template>
@@ -251,7 +250,7 @@
           </el-form-item>
           <el-form-item label="数据分级" required>
             <el-select v-model="catForm.level_id" placeholder="选择分级" style="width: 100%">
-              <el-option v-for="l in levelOptions" :key="l.id" :label="l.level_code" :value="l.id" />
+              <el-option v-for="l in levelOptions" :key="l.id" :label="l.label || l.level_code" :value="l.id" />
             </el-select>
           </el-form-item>
         </el-form>
@@ -273,7 +272,7 @@
           </el-form-item>
           <el-form-item label="数据分级">
             <el-select v-model="catForm.level_id" placeholder="选择分级(可选)" style="width: 100%" clearable>
-              <el-option v-for="l in levelOptions" :key="l.id" :label="l.level_code" :value="l.id" />
+              <el-option v-for="l in levelOptions" :key="l.id" :label="l.label || l.level_code" :value="l.id" />
             </el-select>
           </el-form-item>
         </el-form>
@@ -368,14 +367,14 @@
           <template v-if="selectedCategoryLevel">
             <el-tag :color="getLevelColor(selectedCategoryLevel.level_code)"
               :style="{ color: getLevelText(selectedCategoryLevel.level_code), border: 'none' }">
-              {{ selectedCategoryLevel.level_code }}
+              {{ levelLabel(selectedCategoryLevel.level_code) }}
             </el-tag>
             <span class="inherit-hint">继承自「{{ selectedCategoryName }}」</span>
             <input type="hidden" :value="selectedCategoryLevel.id" />
           </template>
           <el-select v-else v-model="dtForm.level_id" placeholder="分类未绑定分级，请手动选择" style="width: 100%">
-            <el-option v-for="l in levels" :key="l.id" :label="l.level_code" :value="l.id">
-              <span>{{ l.level_code }}</span>
+            <el-option v-for="l in levels" :key="l.id" :label="l.label || l.level_code" :value="l.id">
+              <span>{{ l.label || l.level_code }}</span>
             </el-option>
           </el-select>
         </el-form-item>
@@ -417,6 +416,7 @@
 </template>
 
 <script setup lang="ts">
+import { levelLabel } from '@/composables/useLevels'
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -673,10 +673,6 @@ async function handleDeleteCategory(data: any) {
   } catch {
     // cancelled or error
   }
-}
-
-function handleImportCategories() {
-  ElMessage.info('导入功能（待实现）')
 }
 
 // ===== 数据特征操作 =====

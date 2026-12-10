@@ -310,7 +310,7 @@
               <td><span class="cell-text">{{ row.field_name }}</span></td>
               <td><span class="cell-text">{{ row.data_type }}</span></td>
               <td style="text-align: center">
-                <span v-if="row.level" class="level-badge" :style="getLevelBadgeStyle(row.level)">{{ row.level }}</span>
+                <span v-if="row.level" class="level-badge" :style="getLevelBadgeStyle(row.level)">{{ row.level_display || levelLabel(row.level) }}</span>
                 <span v-else class="empty-cell">-</span>
               </td>
               <td style="text-align: center">
@@ -342,15 +342,17 @@
       </div>
 
       <div class="pagination-wrapper" v-if="total > 0">
+        <span class="pagination-total">共 {{ total.toLocaleString() }} 条</span>
         <el-pagination
-          v-model:current-page="currentPage"
           v-model:page-size="pageSize"
           :page-sizes="[20, 50, 100]"
           :total="total"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="fetchDirectory(buildParams())"
-          @current-change="fetchDirectory(buildParams())"
+          layout="sizes, prev, next"
+          :disabled="!hasPrev && !hasNext"
+          @size-change="handleSizeChange"
         />
+        <el-button size="small" :disabled="!hasPrev" @click="goPrevPage">上一页</el-button>
+        <el-button size="small" :disabled="!hasNext" @click="goNextPage">下一页</el-button>
       </div>
     </el-card>
 
@@ -607,7 +609,7 @@
                 <td><span class="cell-text">{{ row.block_path }}</span></td>
                 <td><span class="cell-text">{{ row.sensitive_type || '-' }}</span></td>
                 <td style="text-align: center">
-                  <span v-if="row.level_code" class="level-badge" :style="getLevelBadgeStyle(row.level_code)">{{ row.level_code }}</span>
+                  <span v-if="row.level_code" class="level-badge" :style="getLevelBadgeStyle(row.level_code)">{{ levelLabel(row.level_code) }}</span>
                   <span v-else class="empty-cell">-</span>
                 </td>
                 <td style="text-align: center">
@@ -671,9 +673,10 @@
 </template>
 
 <script setup lang="ts">
+import { levelLabel, loadLevels, levelColorMap as sharedLevelColorMap } from '@/composables/useLevels'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { getDirectory, getFileDirectory, getFileDirectoryOptions } from '@/api/overview'
+import { getDirectory, exportDirectory, getFileDirectory, getFileDirectoryOptions } from '@/api/overview'
 import { getLevels } from '@/api/classification'
 import client from '@/api/client'
 import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT } from '@/utils/chart-palette'
@@ -690,24 +693,12 @@ function handleTabChange(name: string | number) {
   }
 }
 
-// 级别颜色映射（动态加载）
-const levelColorMap = reactive<Record<string, string>>({})
+// 级别颜色映射：★ 取共享 store（data_level.color 为唯一真值）★
+const levelColorMap = computed(() => sharedLevelColorMap.value)
 
 async function loadLevelColors() {
-  try {
-    const res = await getLevels()
-    const data = res.data || []
-    for (const l of data) {
-      if (l.level_code && l.color) {
-        levelColorMap[l.level_code] = l.color
-      }
-    }
-  } catch {
-    // fallback 颜色：L1绿色、L2橙色、L3红色
-    levelColorMap['L1'] = '#818CF8'
-    levelColorMap['L2'] = '#4F46E5'
-    levelColorMap['L3'] = '#312E81'
-  }
+  // 分级数据与颜色统一由 useLevels 单例提供（颜色真值 = data_level.color）
+  await loadLevels()
 }
 
 // ===== State =====
@@ -718,6 +709,11 @@ const tableData = ref<any[]>([])
 const total = ref(0)
 const currentPage = ref(1)
 const pageSize = ref(20)
+// 游标分页：后端按排序键做范围扫描，深翻页不再随页数线性变慢
+const nextCursor = ref<string | null>(null)
+const prevCursors = ref<string[]>([])   // 历史游标栈，index = 已跳转到的页序
+const hasNext = ref(false)
+const hasPrev = ref(false)
 
 const categoryPathOptions = ref<string[]>([])
 const assetOptions = ref<string[]>([])
@@ -777,7 +773,7 @@ function levelTagType(level: string): 'success' | 'warning' | 'info' | 'danger' 
 }
 
 function getLevelBadgeStyle(level: string): Record<string, string> {
-  const color = levelColorMap[level]
+  const color = levelColorMap.value[level]
   if (!color) return { backgroundColor: CHART_SEMANTIC.neutral(), color: CHART_BG.surface() }
   // 底色 = DB 真值；文字色由底色自动计算
   return {
@@ -792,6 +788,9 @@ function buildParams(): Record<string, any> {
     page: currentPage.value,
     page_size: pageSize.value,
   }
+  // 游标模式：带上上一页返回的游标（首页不带）
+  const cursor = prevCursors.value[currentPage.value - 2]
+  if (currentPage.value > 1 && cursor) params.cursor = cursor
   if (filterForm.keyword.trim()) params.keyword = filterForm.keyword.trim()
   if (filterForm.database_name) params.database = filterForm.database_name
   if (filterForm.table_name) params.table_name = filterForm.table_name
@@ -831,11 +830,40 @@ async function fetchDirectory(params: Record<string, any>) {
     const d = res.data || {}
     tableData.value = d.items || []
     total.value = d.total ?? 0
+    // 记录下一页游标；上一页通过游标栈回退
+    nextCursor.value = d.next_cursor ?? null
+    hasNext.value = !!d.has_more
+    hasPrev.value = currentPage.value > 1
+    // 记录本页起始游标，供「上一页」使用
+    if (currentPage.value >= 1) {
+      prevCursors.value[currentPage.value - 1] = nextCursor.value ?? ''
+    }
   } catch (err: any) {
     ElMessage.error(err?.message || '获取数据目录失败')
   } finally {
     loading.value = false
   }
+}
+
+// ===== 游标翻页 =====
+function goNextPage() {
+  if (!hasNext.value || !nextCursor.value) return
+  prevCursors.value[currentPage.value - 1] = nextCursor.value
+  currentPage.value += 1
+  fetchDirectory(buildParams())
+}
+
+function goPrevPage() {
+  if (!hasPrev.value) return
+  currentPage.value -= 1
+  fetchDirectory(buildParams())
+}
+
+function handleSizeChange() {
+  // 改变每页条数后回到首页重查
+  currentPage.value = 1
+  prevCursors.value = []
+  fetchDirectory(buildParams())
 }
 
 async function fetchFilterOptions(extra?: Record<string, any>) {
@@ -909,6 +937,7 @@ function onDatabaseChange() {
 // ===== Search =====
 function handleSearch() {
   currentPage.value = 1
+  prevCursors.value = []
   fetchDirectory(buildParams())
 }
 
@@ -927,37 +956,21 @@ function handleReset() {
   filterForm.app_system = ''
   filterForm.task_name = ''
   currentPage.value = 1
+  prevCursors.value = []
   fetchFilterOptions()
   handleSearch()
 }
 
 // ===== Export =====
 // 导出列定义：顺序与Web界面一致，使用中文列头
-const EXPORT_COLUMNS = [
-  { key: 'field_name', label: '字段名' },
-  { key: 'data_type', label: '数据类型' },
-  { key: 'level', label: '分级' },
-  { key: 'is_sensitive', label: '敏感' },
-  { key: 'is_masked', label: '脱敏' },
-  { key: 'is_encrypted', label: '加密' },
-  { key: 'category_path', label: '分类路径' },
-  { key: 'asset_name', label: '资产' },
-  { key: 'database_name', label: '数据库' },
-  { key: 'table_name', label: '表' },
-  { key: 'business_dept', label: '业务部门' },
-  { key: 'app_system', label: '应用系统' },
-  { key: 'task_name', label: '所属任务' },
-  { key: 'field_comment', label: '字段注释' },
-  { key: 'risk_suggestion', label: '安全建议' },
-]
-
 async function handleExportQuery() {
   exporting.value = true
   try {
+    // 后端直接生成 CSV 流，避免全表数据进内存
     const params = buildParams()
-    params.export = 1
-    const res: any = await getDirectory(params)
-    triggerDownload(res, '数据目录_查询结果')
+    delete params.page
+    delete params.page_size
+    await downloadDirectoryCsv(params, '数据目录_查询结果')
     ElMessage.success('导出成功')
   } catch (err: any) {
     ElMessage.error(err?.message || '导出失败')
@@ -969,8 +982,7 @@ async function handleExportQuery() {
 async function handleExportAll() {
   exportingAll.value = true
   try {
-    const res: any = await getDirectory({ export: 1 })
-    triggerDownload(res, '数据目录_全部')
+    await downloadDirectoryCsv({}, '数据目录_全部')
     ElMessage.success('导出成功')
   } catch (err: any) {
     ElMessage.error(err?.message || '导出失败')
@@ -979,59 +991,22 @@ async function handleExportAll() {
   }
 }
 
-function triggerDownload(res: any, filename: string) {
-  if (res instanceof Blob) {
-    const url = URL.createObjectURL(res)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `${filename}.xlsx`
-    link.click()
-    URL.revokeObjectURL(url)
-    return
-  }
-  if (res.data?.download_url) {
-    window.open(res.data.download_url, '_blank')
-    return
-  }
-  if (res.data?.items || Array.isArray(res.data)) {
-    const items = res.data?.items || res.data || []
-    if (items.length > 0) {
-      const csvContent = jsonToCsv(items)
-      const blob = new Blob(['﻿' + csvContent], { type: 'text/csv;charset=utf-8;' })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `${filename}.csv`
-      link.click()
-      URL.revokeObjectURL(url)
-    }
-  }
-}
+/** 下载数据目录 CSV（后端流式生成） */
+async function downloadDirectoryCsv(params: Record<string, any>, fallbackName: string) {
+  const res: any = await exportDirectory(params)
+  const blob: Blob = res.data instanceof Blob ? res.data : new Blob([res.data])
+  const disposition = res.headers?.['content-disposition'] || ''
+  const match = /filename="?([^";]+)"?/.exec(disposition)
+  const fileName = match ? match[1] : `${fallbackName}.csv`
 
-function jsonToCsv(items: any[]): string {
-  if (items.length === 0) return ''
-  const lines = [EXPORT_COLUMNS.map(c => c.label).join(',')]
-  for (const item of items) {
-    const row = EXPORT_COLUMNS.map(col => {
-      let val = item[col.key]
-      // 敏感/脱敏/加密 显示中文
-      if (col.key === 'is_sensitive') {
-        val = val ? '是' : '否'
-      } else if (col.key === 'is_masked') {
-        val = val === 'confirmed' && item.masking_rule_name ? item.masking_rule_name : (val === 'confirmed' ? '是' : '否')
-      } else if (col.key === 'is_encrypted') {
-        val = val === 'confirmed' && item.encryption_type_name ? item.encryption_type_name : (val === 'confirmed' ? '是' : '否')
-      }
-      if (val === null || val === undefined) return ''
-      val = String(val).replace(/"/g, '""')
-      if (val.includes(',') || val.includes('"') || val.includes('\n')) {
-        val = `"${val}"`
-      }
-      return val
-    })
-    lines.push(row.join(','))
-  }
-  return lines.join('\n')
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
 }
 
 // ===== Init =====
@@ -1256,6 +1231,10 @@ function fileJsonToCsv(items: any[]): string {
   for (const item of items) {
     const row = FILE_EXPORT_COLUMNS.map(col => {
       let val = item[col.key]
+      // 分级跟随「级别显示方式」开关（编码 L1 / 名称 核心数据）
+      if (col.key === 'level_code') {
+        val = levelLabel(val)
+      }
       // 敏感显示中文
       if (col.key === 'is_sensitive') {
         val = val === '' ? '-' : (val ? '是' : '否')
@@ -1306,7 +1285,15 @@ function fileJsonToCsv(items: any[]): string {
 .pagination-wrapper {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
   margin-top: 20px;
+}
+
+.pagination-total {
+  font-size: 13px;
+  color: var(--fg-subtle);
+  margin-right: 4px;
 }
 
 .level-badge {

@@ -26,11 +26,23 @@
           </div>
           <div class="info-item">
             <span class="info-label">执行方式</span>
-            <el-tag size="small" effect="plain">{{ task?.execute_type === 'periodic' ? '周期' : '手动' }}</el-tag>
+            <el-tag :type="taskExecuteTypeTag(task?.execute_type)" size="small" effect="plain">
+              {{ taskExecuteTypeLabel(task?.execute_type) }}
+            </el-tag>
+          </div>
+          <div class="info-item">
+            <span class="info-label">文件资产</span>
+            <span class="info-value">{{ fileAssetNames || '-' }}</span>
           </div>
           <div class="info-item">
             <span class="info-label">状态</span>
-            <el-tag :type="statusType(task?.status)" size="small">{{ statusText(task?.status) }}</el-tag>
+            <el-tooltip
+              :content="task?.error_message || ''"
+              placement="top"
+              :disabled="!task?.error_message"
+            >
+              <el-tag :type="statusType(task?.status)" size="small">{{ statusText(task?.status) }}</el-tag>
+            </el-tooltip>
           </div>
           <div class="info-item" v-if="task?.current_step">
             <span class="info-label">当前步骤</span>
@@ -90,7 +102,7 @@
               </el-table-column>
               <el-table-column label="分级" min-width="0" flex="1" align="center">
                 <template #default="{ row }">
-                  <el-tag v-if="row.level_code" size="small" effect="plain">{{ row.level_code }}</el-tag>
+                  <el-tag v-if="row.level_code" size="small" effect="plain">{{ levelLabel(row.level_code) }}</el-tag>
                   <span v-else style="color:var(--fg-placeholder)">-</span>
                 </template>
               </el-table-column>
@@ -144,7 +156,7 @@
                 <el-option label="已确认" value="confirmed" />
               </el-select>
               <el-select v-model="levelFilter" placeholder="分级" clearable size="small" style="width: 80px" @change="onFilterChange">
-                <el-option v-for="l in levelOptions" :key="l.level_code" :label="l.level_code" :value="l.level_code" />
+                <el-option v-for="l in levelOptions" :key="l.level_code" :label="l.label || l.level_code" :value="l.level_code" />
               </el-select>
             </div>
             <el-table :data="blocks" stripe style="width: 100%" v-loading="blocksLoading" max-height="500" :header-cell-style="{ background: 'var(--bg-canvas)', color: 'var(--fg-muted)' }" @selection-change="handleBlockSelectionChange">
@@ -180,7 +192,11 @@
                     :class="['dblclick-confirm', { 'is-locked': row.is_confirmed || row.is_changed }]"
                     :title="(row.is_confirmed || row.is_changed) ? '已确认或变更' : '双击确认'"
                     @dblclick.stop="!(row.is_confirmed || row.is_changed) && handleAiConfirm(row)"
-                  >{{ parseAiCategory(row.ai_category) }}</span>
+                  >
+                    <el-tooltip :content="fullAiCategory(row.ai_category)" placement="top" :enterable="false">
+                      <span>{{ parseAiCategory(row.ai_category) }}</span>
+                    </el-tooltip>
+                  </span>
                   <span v-else style="color: var(--fg-disabled)">-</span>
                 </template>
               </el-table-column>
@@ -197,7 +213,7 @@
               </el-table-column>
               <el-table-column label="分级" min-width="70" align="center">
                 <template #default="{ row }">
-                  <el-tag v-if="row.level_code_manual || row.level_code" size="small" effect="plain">{{ row.level_code_manual || row.level_code }}</el-tag>
+                  <el-tag v-if="row.level_code_manual || row.level_code" size="small" effect="plain">{{ levelLabel(row.level_code_manual || row.level_code) }}</el-tag>
                   <span v-else style="color: var(--fg-placeholder)">-</span>
                 </template>
               </el-table-column>
@@ -287,7 +303,7 @@
                   <div class="chart-body">
                     <div v-if="Object.keys(stats.level_distribution).length > 0" class="bar-chart">
                       <div class="bar-row" v-for="(count, level) in stats.level_distribution" :key="level">
-                        <span class="bar-label">{{ level }}</span>
+                        <span class="bar-label">{{ levelLabel(level) }}</span>
                         <div class="bar-track">
                           <div class="bar-fill" :style="{ width: (count / maxLevelCount * 100) + '%' }" />
                         </div>
@@ -357,7 +373,7 @@
               </el-radio>
               <div style="margin-left: 24px; margin-top: 4px; color: var(--fg-muted)">
                 <span>敏感类型：{{ confirmDialogRow.sensitive_type || '-' }}</span>
-                <span style="margin-left: 16px">级别：{{ confirmDialogRow.level_code || '-' }}</span>
+                <span style="margin-left: 16px">级别：{{ confirmDialogRow.level_code ? levelLabel(confirmDialogRow.level_code) : '-' }}</span>
               </div>
             </el-card>
             <el-card v-if="confirmDialogRow.ai_category" shadow="never">
@@ -413,7 +429,7 @@
           <el-input :model-value="selectedCategoryInfo?.data_type_name || '选择分类后自动带出'" disabled />
         </el-form-item>
         <el-form-item label="将设为级别">
-          <el-input :model-value="selectedCategoryInfo?.level_code || '选择分类后自动带出'" disabled />
+          <el-input :model-value="selectedCategoryInfo?.level_code ? levelLabelWithCode(selectedCategoryInfo?.level_code) : '选择分类后自动带出'" disabled />
         </el-form-item>
         <el-form-item label="变更原因" required>
           <el-input v-model="changeForm.reason" type="textarea" :rows="3" placeholder="请输入变更原因" />
@@ -428,6 +444,18 @@
 </template>
 
 <script setup lang="ts">
+import {
+  levelLabel,
+  levelLabelWithCode,
+} from '@/composables/useLevels'
+import { stripLevelSuffix } from '@/utils/level-colors'
+import {
+  taskStatusLabel,
+  taskStatusTag,
+  taskExecuteTypeLabel,
+  taskExecuteTypeTag,
+  fullAiCategory,
+} from '@/composables/useTaskCommon'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -450,22 +478,21 @@ const activeTab = ref('files')
 
 // 模板名称映射
 const templateMap = ref<Record<number, string>>({})
+// 文件资产名称映射
+const fileAssetMap = ref<Record<number, string>>({})
+const fileAssetNames = computed(() => {
+  const ids = (task.value?.file_asset_ids || []) as number[]
+  if (!ids.length) return '-'
+  return ids.map((id) => fileAssetMap.value[id] || `#${id}`).join('、')
+})
 const templateName = computed(() => {
   if (!task.value?.template_id) return '-'
   return templateMap.value[task.value.template_id] || `#${task.value.template_id}`
 })
 
-// 状态映射
-const statusMap: Record<string, { label: string; tag: string }> = {
-  pending: { label: '待处理', tag: 'info' },
-  queued: { label: '排队中', tag: 'warning' },
-  running: { label: '执行中', tag: 'warning' },
-  completed: { label: '已完成', tag: 'success' },
-  stopped: { label: '已停止', tag: '' },
-  failed: { label: '失败', tag: 'danger' },
-}
-function statusText(s: string) { return statusMap[s]?.label || s }
-function statusType(s: string) { return (statusMap[s]?.tag || 'info') as any }
+// 状态 / 执行方式映射与 AI 分类 tooltip：与数据库分类任务页共用
+const statusText = taskStatusLabel
+const statusType = taskStatusTag
 function formatTime(iso: string) {
   if (!iso) return '-'
   const d = new Date(iso)
@@ -636,7 +663,8 @@ function parseAiCategory(aiCategory: string | null): string {
   if (!aiCategory) return '-'
   try {
     const data = typeof aiCategory === 'string' ? JSON.parse(aiCategory) : aiCategory
-    const path = data.category_path || ''
+    // 剥离历史数据里误带的级别标记（如 "[L1]"）
+    const path = stripLevelSuffix(data.category_path || '')
     if (path) {
       const parts = path.split('>').map((p: string) => p.trim()).filter(Boolean)
       return parts[parts.length - 1] || data.data_type_name || '-'
@@ -666,6 +694,7 @@ async function loadTask() {
   try {
     const res: any = await getFileTask(taskId.value)
     task.value = res.data || res
+    // 级别按「本任务所属模版」的形态显示
     if (task.value?.status === 'running' || task.value?.status === 'queued' || task.value?.status === 'pending') {
       startProgressPolling()
     } else {
@@ -777,12 +806,15 @@ async function loadFilterOptions() {
 // 加载下拉数据源
 async function loadLookups() {
   try {
-    const [templatesRes, levelsRes] = await Promise.all([
+    const [templatesRes, levelsRes, assetsRes] = await Promise.all([
       client.get('/templates', { params: { page: 1, page_size: 100 } }),
       client.get('/levels', { params: { page: 1, page_size: 100 } }),
+      client.get('/file-assets', { params: { page: 1, page_size: 200 } }),
     ])
     const tplItems = templatesRes.data?.items || templatesRes.data || []
     for (const t of tplItems) templateMap.value[t.id] = t.name
+    const assetItems = assetsRes.data?.items || assetsRes.data || []
+    for (const a of assetItems) fileAssetMap.value[a.id] = a.name || a.database_name
     const lvlItems = levelsRes.data?.items || levelsRes.data || []
     levelOptions.value = lvlItems
   } catch {

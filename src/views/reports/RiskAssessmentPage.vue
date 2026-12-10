@@ -771,6 +771,7 @@
 </template>
 
 <script setup lang="ts">
+import { levelLabel } from '@/composables/useLevels'
 import { ref, reactive, computed, watch, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -1664,7 +1665,7 @@ function fillDataAsset() {
   const lv = prefill.value.levels || []
   const dist = (c.level_distribution || [])
     .filter((d) => d.count > 0)
-    .map((d) => `${d.level_name || d.level_code} ${d.count} 项`)
+    .map((d) => `${levelLabel(d.level_code)} ${d.count} 项`)
   const parts = [
     `经梳理，本次评估范围内数据库资产 ${a.total_assets} 个、数据库实例 ${a.total_databases} 个，数据表 ${a.total_tables} 张、字段 ${a.total_columns} 个。`,
     `分类目录共 ${c.category_count} 个分类节点、${c.data_type_count} 个数据类型，分级采用 ${lv.length} 级体系`,

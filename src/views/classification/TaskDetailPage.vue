@@ -42,6 +42,17 @@
           <span class="info-value">{{ taskDetail.current_step }}</span>
         </div>
       </div>
+      <div
+        class="info-stats"
+        v-if="taskDetail.status === 'running' || taskDetail.status === 'pending' || taskDetail.status === 'queued'"
+      >
+        <el-progress
+          :percentage="taskDetail.progress || 0"
+          :stroke-width="18"
+          :text-inside="true"
+          style="width: 100%; max-width: 400px"
+        />
+      </div>
       <div class="info-stats">
         <div class="stat-item">
           <span class="stat-value">{{ taskStats.total_tables ?? 0 }}</span>
@@ -82,7 +93,7 @@
             <el-table-column prop="comment" label="注释" min-width="160" />
             <el-table-column label="聚合级别" min-width="100" align="center">
               <template #default="{ row }">
-                <el-tag size="small" effect="plain">{{ row.aggregation_level || '-' }}</el-tag>
+                <el-tag size="small" effect="plain">{{ row.aggregation_level ? levelLabel(row.aggregation_level) : '-' }}</el-tag>
               </template>
             </el-table-column>
             <el-table-column label="是否敏感" min-width="90" align="center">
@@ -371,7 +382,7 @@
                   class="level-badge"
                   :style="getLevelBadgeStyle(row.level)"
                 >
-                  {{ row.level }}
+                  {{ levelLabel(row.level) }}
                 </span>
                 <span v-else style="color:var(--fg-placeholder)">-</span>
               </template>
@@ -566,7 +577,10 @@
           <el-input :model-value="changeForm.new_type_name || '选择分类后自动带出'" disabled />
         </el-form-item>
         <el-form-item label="将设为级别">
-          <el-input :model-value="changeForm.new_level_code || '选择分类后自动带出'" disabled />
+          <el-input
+            :model-value="changeForm.new_level_code ? levelLabelWithCode(changeForm.new_level_code) : '选择分类后自动带出'"
+            disabled
+          />
         </el-form-item>
         <el-form-item label="脱敏方式">
           <el-select v-model="changeForm.masking_rule_id" placeholder="请选择(可选)" clearable style="width: 100%">
@@ -607,7 +621,7 @@
             <el-option
               v-for="lv in levelOptions"
               :key="lv.id"
-              :label="lv.level_code"
+              :label="levelLabel(lv.level_code)"
               :value="lv.level_code"
             />
           </el-select>
@@ -660,7 +674,7 @@
           <div class="confirm-option-body">
             <span class="confirm-option-type">{{ confirmDialogRow.system_type }}</span>
             <span class="confirm-option-detail">
-              级别: {{ confirmDialogRow.level_code || '-' }} | 敏感: {{ confirmDialogRow.is_sensitive ? '是' : '否' }}
+              级别: {{ confirmDialogRow.level_code ? levelLabel(confirmDialogRow.level_code) : '-' }} | 敏感: {{ confirmDialogRow.is_sensitive ? '是' : '否' }}
             </span>
           </div>
         </div>
@@ -679,7 +693,7 @@
           <div class="confirm-option-body">
             <span class="confirm-option-type">{{ getAiParentChild(confirmDialogRow.ai_category) }}</span>
             <span class="confirm-option-detail">
-              级别: {{ getAiLevelFromCategory(confirmDialogRow.ai_category) }} | 敏感: {{ getAiSensitiveFromCategory(confirmDialogRow.ai_category) ? '是' : '否' }}
+              级别: {{ levelLabel(getAiLevelFromCategory(confirmDialogRow.ai_category)) || '-' }} | 敏感: {{ getAiSensitiveFromCategory(confirmDialogRow.ai_category) ? '是' : '否' }}
             </span>
           </div>
         </div>
@@ -777,7 +791,21 @@ import {
   compareHistory,
 } from '@/api/task'
 import { getMaskingRules, getEncryptionTypes } from '@/api/classification'
-import { loadLevels, levels as sharedLevels } from '@/composables/useLevels'
+import {
+  loadLevels,
+  levels as sharedLevels,
+  levelLabel,
+  levelLabelWithCode,
+  levelColorMap as sharedLevelColorMap,
+} from '@/composables/useLevels'
+import {
+  taskStatusLabel as statusLabel,
+  taskStatusTag as statusTag,
+  taskExecuteTypeLabel as executeTypeLabel,
+  taskExecuteTypeTag as executeTypeTag,
+  fullAiCategory as getFullAiCategory,
+} from '@/composables/useTaskCommon'
+import { stripLevelSuffix } from '@/utils/level-colors'
 import { confirmMask, confirmEncrypt } from '@/api/task'
 import { getSettings } from '@/api/system'
 import * as echarts from 'echarts'
@@ -802,37 +830,7 @@ const taskStats = reactive({
 })
 
 // 状态映射
-const statusMap: Record<string, { label: string; tag: string }> = {
-  pending: { label: '待执行', tag: 'info' },
-  running: { label: '执行中', tag: 'warning' },
-  completed: { label: '已完成', tag: 'success' },
-  stopped: { label: '已停止', tag: '' },
-  failed: { label: '执行失败', tag: 'danger' },
-}
-
-function statusLabel(status: string): string {
-  return statusMap[status]?.label || status
-}
-
-function statusTag(status: string): 'success' | 'warning' | 'info' | 'danger' | 'primary' | undefined {
-  const tag = statusMap[status]?.tag
-  return (tag || 'info') as 'success' | 'warning' | 'info' | 'danger' | 'primary' | undefined
-}
-
-const executeTypeMap: Record<string, { label: string; tag: string }> = {
-  immediate: { label: '立即执行', tag: '' },
-  scheduled: { label: '定时执行', tag: 'primary' },
-  periodic: { label: '周期执行', tag: 'success' },
-}
-
-function executeTypeLabel(type: string): string {
-  return executeTypeMap[type]?.label || type
-}
-
-function executeTypeTag(type: string): 'success' | 'warning' | 'info' | 'danger' | 'primary' | undefined {
-  const tag = executeTypeMap[type]?.tag
-  return (tag || 'info') as 'success' | 'warning' | 'info' | 'danger' | 'primary' | undefined
-}
+// 状态 / 执行方式映射：与文件分类任务页共用（useTaskCommon）
 
 function tableStatusLabel(status: string): string {
   const m: Record<string, string> = { pending: '待处理', processing: '处理中', completed: '已完成', skipped: '已跳过' }
@@ -859,8 +857,9 @@ function levelTag(level: string): 'success' | 'warning' | 'info' | 'danger' | 'p
   return 'info'
 }
 
-// 级别颜色映射
-const levelColorMap = ref<Record<string, string>>({})
+// 级别颜色映射：★ 取共享 store（data_level.color 为唯一真值）★
+// 在「数据分级」页改了颜色，这里立即跟着变
+const levelColorMap = computed(() => sharedLevelColorMap.value)
 
 // ========== AI分类解析辅助函数 ==========
 // 是否仅用模版分类数据（从系统设置获取）
@@ -883,7 +882,8 @@ function getDisplayAiCategory(aiCategory: any): string {
     const data = typeof aiCategory === 'string' ? JSON.parse(aiCategory) : aiCategory
     // 如果没匹配到模板（unmatched=true），但有category_path，则解析显示
     if (data.unmatched) {
-      const path = data.category_path || ''
+      // 剥离历史数据里误带的级别标记（如 "[L1]"）
+      const path = stripLevelSuffix(data.category_path || '')
       if (path && path !== '无') {
         // 格式是 "无 > 子类"，提取子类显示
         const parts = path.split('>').filter(Boolean)
@@ -913,56 +913,6 @@ function getDisplayAiCategory(aiCategory: any): string {
 }
 
 // 获取完整的AI分类信息（用于tooltip），显示父类和子类
-function getFullAiCategory(aiCategory: any): string {
-  if (!aiCategory || aiCategory === '{}') return ''
-  try {
-    const data = typeof aiCategory === 'string' ? JSON.parse(aiCategory) : aiCategory
-    const parts: string[] = []
-
-    // 如果没匹配到模板（unmatched），但有category_path则解析显示
-    if (data.unmatched) {
-      const path = data.category_path || ''
-      if (path && path !== '无') {
-        const pathParts = path.split('>').filter(Boolean)
-        // 父类 = 第一个（可能是"无"）
-        const parentClass = pathParts[0] || '无'
-        // 子类从路径最后一部分提取（与表格显示保持一致）
-        const childClass = pathParts[pathParts.length - 1] || '无'
-        parts.push('父类: ' + parentClass)
-        parts.push('子类: ' + childClass)
-      } else {
-        parts.push('父类: 无')
-        parts.push('子类: ' + (data.data_type_name || '无'))
-      }
-      if (data.level_code) {
-        parts.push('级别: ' + data.level_code)
-      }
-      return parts.join(' | ')
-    }
-
-    const path = data.category_path || ''
-
-    if (path) {
-      const pathParts = path.split('>').filter(Boolean)
-      // 父类 = 第一个
-      const parentClass = pathParts[0] || ''
-      // 子类 = 最后一个（从路径提取，与表格显示保持一致）
-      const childClass = pathParts[pathParts.length - 1] || ''
-
-      parts.push('父类: ' + parentClass)
-      parts.push('子类: ' + childClass)
-    }
-
-    // 级别
-    if (data.level_code) {
-      parts.push('级别: ' + data.level_code)
-    }
-    return parts.join(' | ')
-  } catch {
-    return typeof aiCategory === 'string' ? aiCategory : ''
-  }
-}
-
 // 检查AI分类是否匹配到模板（用于判断是否能双击确认）
 function isAiCategoryMatched(aiCategory: any): boolean {
   if (!aiCategory || aiCategory === '{}') return false
@@ -1007,7 +957,7 @@ function getAiParentChild(aiCategory: any): string {
       return '父类: 无 | 子类: ' + (data.data_type_name || '无')
     }
 
-    const path = data.category_path || ''
+    const path = stripLevelSuffix(data.category_path || '')
 
     if (!path) {
       // 没有路径，有AI推荐类型
@@ -1057,25 +1007,8 @@ function getLevelBadgeStyle(level: string): Record<string, string> {
 }
 
 async function loadLevelColors() {
-  // 分级数据由 useLevels 单例加载（模块自动加载 + 本页调用共享同一请求），
-  // 这里只做本地颜色映射，不再单独请求 /levels
-  try {
-    await loadLevels()
-    const map: Record<string, string> = {}
-    for (const l of sharedLevels.value) {
-      if (l.level_code && l.color) {
-        map[l.level_code] = adaptColorForTheme(l.color)
-      }
-    }
-    levelColorMap.value = map
-  } catch {
-    // fallback
-    levelColorMap.value = {
-      'L1': '#0F766E',
-      'L2': '#B45309',
-      'L3': '#DC2626',
-    }
-  }
+  // 分级数据与颜色统一由 useLevels 单例提供（颜色真值 = data_level.color）
+  await loadLevels()
 }
 
 // 选项数据
@@ -1825,7 +1758,7 @@ async function fetchStatistics() {
     const stats = res.data || {}
     typeRatioChartData.labels = Object.keys(stats.type_distribution || {})
     typeRatioChartData.values = Object.values(stats.type_distribution || {})
-    levelDistChartData.labels = Object.keys(stats.level_distribution || {})
+    levelDistChartData.labels = Object.keys(stats.level_distribution || {}).map((c) => levelLabel(c))
     levelDistChartData.values = Object.values(stats.level_distribution || {})
     statsData.total_fields = stats.total_fields || 0
     statsData.classified_fields = stats.classified_fields || 0

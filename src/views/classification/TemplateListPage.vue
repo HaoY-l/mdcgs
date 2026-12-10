@@ -15,6 +15,12 @@
       <el-button size="small" @click="showImportDialog = true">
         导入模板
       </el-button>
+      <el-button type="success" size="small" @click="showAIDialog = true">
+        <el-icon style="margin-right: 4px"><MagicStick /></el-icon>AI 生成模板
+      </el-button>
+      <el-button size="small" @click="showAIHistory = true">
+        <el-icon style="margin-right: 4px"><Clock /></el-icon>AI 生成记录
+      </el-button>
     </template>
 
     <DataTable :data="templates" :loading="loading" :total="total" :current-page="currentPage" :page-size="pageSize" @page-change="handlePageChange">
@@ -162,6 +168,11 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <!-- AI 生成模板 -->
+    <AITemplateDialog v-model="showAIDialog" :preset-token="aiPresetToken" @saved="handleAISaved" />
+    <!-- AI 生成记录 -->
+    <AITemplateHistoryDialog v-model="showAIHistory" @open="handleAIHistoryOpen" />
   </PageShell>
 </template>
 
@@ -169,7 +180,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Download, UploadFilled } from '@element-plus/icons-vue'
+import { Download, UploadFilled, MagicStick, Clock } from '@element-plus/icons-vue'
 import {
   getTemplates,
   createTemplate,
@@ -184,6 +195,8 @@ import {
 import PageShell from '@/components/common/PageShell.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import ActionColumn from '@/components/common/ActionColumn.vue'
+import AITemplateDialog from '@/components/classification/AITemplateDialog.vue'
+import AITemplateHistoryDialog from '@/components/classification/AITemplateHistoryDialog.vue'
 
 const router = useRouter()
 
@@ -198,6 +211,25 @@ const searchKeyword = ref('')
 const showAddDialog = ref(false)
 const showEditDialog = ref(false)
 const editingId = ref<number | null>(null)
+
+// ===== AI 生成模板 =====
+const showAIDialog = ref(false)
+const showAIHistory = ref(false)
+const aiPresetToken = ref('')
+
+/** AI 生成保存成功后刷新列表并跳转到模板详情 */
+function handleAISaved(id: number) {
+  fetchTemplates()
+  if (id) {
+    router.push('/classification/templates/' + id)
+  }
+}
+
+/** 从「AI 生成记录」打开某次生成的结果 */
+function handleAIHistoryOpen(token: string) {
+  aiPresetToken.value = token
+  showAIDialog.value = true
+}
 
 // ===== 导入模板 =====
 const showImportDialog = ref(false)
@@ -470,4 +502,10 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.form-tip {
+  font-size: 12px;
+  color: #909399;
+  line-height: 1.7;
+  margin-top: 2px;
+}
 </style>

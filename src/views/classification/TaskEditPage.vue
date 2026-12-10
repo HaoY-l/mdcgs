@@ -14,7 +14,7 @@
         </el-form-item>
 
         <el-form-item label="关联模板" required>
-          <el-select v-model="form.template_id" placeholder="请选择模板" style="width: 100%" filterable @change="handleTemplateChange">
+          <el-select v-model="form.template_id" placeholder="请选择模板" style="width: 100%" filterable>
             <el-option
               v-for="tpl in templates"
               :key="tpl.id"
@@ -282,10 +282,6 @@ async function loadAssets() {
       assets.value = res.data?.items || []
     }
   } catch { assets.value = [] }
-}
-
-function handleTemplateChange() {
-  form.value.asset_ids = []
 }
 
 onMounted(() => {

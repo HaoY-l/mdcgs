@@ -192,7 +192,9 @@
               </el-tab-pane>
               <el-tab-pane label="分级体系" name="levels">
                 <el-table :data="prefill.levels" border size="small">
-                  <el-table-column prop="level_code" label="等级" width="80" />
+                  <el-table-column label="等级" width="110">
+                    <template #default="{ row }">{{ levelLabel(row.level_code) }}</template>
+                  </el-table-column>
                   <el-table-column prop="level_name" label="级别名称" min-width="140" />
                   <el-table-column label="敏感" width="80">
                     <template #default="{ row }">{{ row.is_sensitive ? '是' : '否' }}</template>
@@ -487,6 +489,7 @@
 </template>
 
 <script setup lang="ts">
+import { levelLabel } from '@/composables/useLevels'
 import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'

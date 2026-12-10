@@ -310,7 +310,7 @@
               <td><span class="cell-text">{{ row.field_name }}</span></td>
               <td><span class="cell-text">{{ row.data_type }}</span></td>
               <td style="text-align: center">
-                <span v-if="row.level" class="level-badge" :style="getLevelBadgeStyle(row.level)">{{ row.level }}</span>
+                <span v-if="row.level" class="level-badge" :style="getLevelBadgeStyle(row.level)">{{ row.level_display || levelLabel(row.level) }}</span>
                 <span v-else class="empty-cell">-</span>
               </td>
               <td style="text-align: center">
@@ -609,7 +609,7 @@
                 <td><span class="cell-text">{{ row.block_path }}</span></td>
                 <td><span class="cell-text">{{ row.sensitive_type || '-' }}</span></td>
                 <td style="text-align: center">
-                  <span v-if="row.level_code" class="level-badge" :style="getLevelBadgeStyle(row.level_code)">{{ row.level_code }}</span>
+                  <span v-if="row.level_code" class="level-badge" :style="getLevelBadgeStyle(row.level_code)">{{ levelLabel(row.level_code) }}</span>
                   <span v-else class="empty-cell">-</span>
                 </td>
                 <td style="text-align: center">
@@ -673,6 +673,7 @@
 </template>
 
 <script setup lang="ts">
+import { levelLabel, loadLevels, levelColorMap as sharedLevelColorMap } from '@/composables/useLevels'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getDirectory, exportDirectory, getFileDirectory, getFileDirectoryOptions } from '@/api/overview'
@@ -692,24 +693,12 @@ function handleTabChange(name: string | number) {
   }
 }
 
-// 级别颜色映射（动态加载）
-const levelColorMap = reactive<Record<string, string>>({})
+// 级别颜色映射：★ 取共享 store（data_level.color 为唯一真值）★
+const levelColorMap = computed(() => sharedLevelColorMap.value)
 
 async function loadLevelColors() {
-  try {
-    const res = await getLevels()
-    const data = res.data || []
-    for (const l of data) {
-      if (l.level_code && l.color) {
-        levelColorMap[l.level_code] = l.color
-      }
-    }
-  } catch {
-    // fallback 颜色：L1绿色、L2橙色、L3红色
-    levelColorMap['L1'] = '#818CF8'
-    levelColorMap['L2'] = '#4F46E5'
-    levelColorMap['L3'] = '#312E81'
-  }
+  // 分级数据与颜色统一由 useLevels 单例提供（颜色真值 = data_level.color）
+  await loadLevels()
 }
 
 // ===== State =====
@@ -784,7 +773,7 @@ function levelTagType(level: string): 'success' | 'warning' | 'info' | 'danger' 
 }
 
 function getLevelBadgeStyle(level: string): Record<string, string> {
-  const color = levelColorMap[level]
+  const color = levelColorMap.value[level]
   if (!color) return { backgroundColor: CHART_SEMANTIC.neutral(), color: CHART_BG.surface() }
   // 底色 = DB 真值；文字色由底色自动计算
   return {
@@ -1242,6 +1231,10 @@ function fileJsonToCsv(items: any[]): string {
   for (const item of items) {
     const row = FILE_EXPORT_COLUMNS.map(col => {
       let val = item[col.key]
+      // 分级跟随「级别显示方式」开关（编码 L1 / 名称 核心数据）
+      if (col.key === 'level_code') {
+        val = levelLabel(val)
+      }
       // 敏感显示中文
       if (col.key === 'is_sensitive') {
         val = val === '' ? '-' : (val ? '是' : '否')

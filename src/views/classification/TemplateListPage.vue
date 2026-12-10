@@ -23,6 +23,20 @@
       </el-button>
     </template>
 
+    <!-- 模板来源提示：系统预置模板均为通用模板，行业标准模板需通过 AI 生成 -->
+    <el-alert
+      type="info"
+      :closable="false"
+      show-icon
+      class="template-hint"
+    >
+      <template #title>
+        以下皆是通用模版，行业标准模版请通过
+        <el-link type="primary" :underline="false" @click="showAIDialog = true">「AI 生成模板」</el-link>
+        ，将行业标准上传后生成。
+      </template>
+    </el-alert>
+
     <DataTable :data="templates" :loading="loading" :total="total" :current-page="currentPage" :page-size="pageSize" @page-change="handlePageChange">
       <el-table-column prop="name" label="模板名称" min-width="140" />
       <el-table-column prop="description" label="模板描述" min-width="200" />
@@ -502,6 +516,9 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.template-hint {
+  margin-bottom: 14px;
+}
 .form-tip {
   font-size: 12px;
   color: #909399;

@@ -554,7 +554,18 @@
     </el-card>
 
     <!-- 变更弹窗 -->
-    <el-dialog v-model="showChangeDialog" title="变更字段" width="550px">
+    <el-dialog
+      v-model="showChangeDialog"
+      :title="batchChangeCount > 1 ? `批量变更字段（${batchChangeCount} 个）` : '变更字段'"
+      width="550px"
+    >
+      <el-alert
+        v-if="batchChangeCount > 1"
+        :title="`批量变更模式：将对 ${batchChangeCount} 个字段生效`"
+        type="info"
+        :closable="false"
+        style="margin-bottom: 16px"
+      />
       <el-form :model="changeForm" label-width="100px">
         <el-form-item label="当前分类">
           <el-input :model-value="changeForm.current_category" disabled />
@@ -1294,22 +1305,19 @@ async function handleBatchConfirm() {
   }
 }
 
+// 批量变更计数（>1 表示处于批量模式，提交时走批量接口）
+const batchChangeCount = ref(0)
+
 async function handleBatchChange() {
   if (!selectedColumns.value.length) {
     ElMessage.warning('请先选择字段')
     return
   }
-  // 过滤出可以变更的字段（没有人工确认过的）
-  const changeable = selectedColumns.value.filter((c: any) => !c.manual_type)
-  if (!changeable.length) {
-    ElMessage.warning('所选字段均已变更或确认，无法再次变更')
-    return
-  }
-  if (changeable.length < selectedColumns.value.length) {
-    ElMessage.warning(`已过滤 ${selectedColumns.value.length - changeable.length} 个已变更/确认的字段`)
-  }
-  // TODO: 批量变更需要选择目标类型
-  ElMessage.info('请在变更弹窗中选择目标类型')
+  // 人工确认过/已变更的字段同样允许再次变更（与单字段变更一致，不再过滤）
+  // 打开变更弹窗，用第一个字段作为"当前分类/当前级别"的展示模板
+  batchChangeCount.value = selectedColumns.value.length
+  openChangeDialog(selectedColumns.value[0])
+  ElMessage.info('请在变更弹窗中选择目标分类，提交后将对所选字段生效')
 }
 
 // 筛选选项（任务内固定，只加载一次）
@@ -1505,9 +1513,27 @@ async function submitChange() {
     if (changeForm.encryption_type_id !== null) {
       payload.encryption_type_id = changeForm.encryption_type_id
     }
-    await changeResult(taskId, { asset_id: changeForm.asset_id!, database_name: changeForm.database_name, table_name: changeForm.table_name, column_name: changeForm.column_name }, payload)
-    ElMessage.success('变更已提交')
+    if (batchChangeCount.value > 1) {
+      // 批量变更：作用于全部所选字段（含已确认/已变更的）
+      const fields = selectedColumns.value.map((c: any) => ({
+        asset_id: c.asset_id,
+        database_name: c.database_name,
+        table_name: c.table_name,
+        column_name: c.column_name,
+      }))
+      const res: any = await batchChange(taskId, { fields, ...payload })
+      if (res?.code === 0) {
+        ElMessage.success(res?.message || `已变更 ${fields.length} 个字段`)
+      } else {
+        ElMessage.error(res?.message || '批量变更失败')
+      }
+    } else {
+      await changeResult(taskId, { asset_id: changeForm.asset_id!, database_name: changeForm.database_name, table_name: changeForm.table_name, column_name: changeForm.column_name }, payload)
+      ElMessage.success('变更已提交')
+    }
     showChangeDialog.value = false
+    batchChangeCount.value = 0
+    selectedColumns.value = []
     fetchColumns()
   } catch (err: any) {
     ElMessage.error(err?.response?.data?.message || err?.message || '变更失败')

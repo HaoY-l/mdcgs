@@ -938,8 +938,8 @@ async function submitChange() {
     }
     // 批量变更模式
     if (batchChangeCount.value > 1) {
-      const changeable = selectedBlocks.value.filter((b: any) => !b.is_confirmed && !b.is_changed)
-      const blockIds = changeable.map((b: any) => b.id)
+      // 批量变更：作用于全部所选项（含已确认/已变更的）
+      const blockIds = selectedBlocks.value.map((b: any) => b.id)
       const res = await batchChangeFileResults(taskId.value, blockIds, payload) as any
       if (res?.code === 0) {
         ElMessage.success(res?.message || `已变更 ${blockIds.length} 项`)
@@ -1031,21 +1031,11 @@ async function handleBatchChange() {
     ElMessage.warning('请先选择要变更的项')
     return
   }
-  // 过滤出可以变更的项（没有人工确认过的）
-  const changeable = selectedBlocks.value.filter((b: any) => !b.is_confirmed && !b.is_changed)
-  if (!changeable.length) {
-    ElMessage.warning('所选项均已确认或变更，无法再次变更')
-    return
-  }
-  if (changeable.length < selectedBlocks.value.length) {
-    ElMessage.warning(`已过滤 ${selectedBlocks.value.length - changeable.length} 个已确认/变更的项`)
-  }
-  // 打开变更弹窗，选择第一个可变更的项作为模板
-  if (changeable.length > 0) {
-    batchChangeCount.value = changeable.length
-    openChangeDialog(changeable[0])
-    ElMessage.info('请在变更弹窗中选择目标分类，提交后将对所选可变更项生效')
-  }
+  // 人工确认过/已变更的项同样允许再次变更（与单字段变更一致，不再过滤）
+  // 打开变更弹窗，选择第一个项作为"当前分类/当前级别"的展示模板
+  batchChangeCount.value = selectedBlocks.value.length
+  openChangeDialog(selectedBlocks.value[0])
+  ElMessage.info('请在变更弹窗中选择目标分类，提交后将对所选项生效')
 }
 
 // 样本数据

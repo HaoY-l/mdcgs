@@ -206,18 +206,6 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '角色管理', icon: 'Key' },
       },
       {
-        path: 'system/authorizations',
-        name: 'Authorization',
-        component: () => import('@/views/system/AuthorizationPage.vue'),
-        meta: { title: '授权验证', icon: 'Key' },
-      },
-      {
-        path: 'system/audit-approvals',
-        name: 'AuditApproval',
-        component: () => import('@/views/system/AuditApprovalPage.vue'),
-        meta: { title: '申请审核', icon: 'CircleCheck' },
-      },
-      {
         path: 'system/monitor',
         name: 'SystemMonitor',
         component: () => import('@/views/system/SystemMonitorPage.vue'),

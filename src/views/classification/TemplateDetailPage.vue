@@ -430,6 +430,9 @@ import {
 } from '@/api/classification'
 import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT } from '@/utils/chart-palette'
 import { levelTextColor, levelColor } from '@/utils/level-colors'
+import { useApiError } from '@/composables/useApiError'
+
+const { setApiError } = useApiError()
 
 const route = useRoute()
 const tplId = Number(route.params.id)
@@ -573,8 +576,8 @@ async function fetchTemplate() {
   try {
     const res = await getTemplateDetail(tplId)
     template.value = res.data
-  } catch {
-    // ignore
+  } catch (e) {
+    setApiError(e, '模板详情加载失败')
   }
 }
 
@@ -594,8 +597,8 @@ async function fetchLevels() {
     const res = await getLevels()
     levelOptions.value = res.data || []
     levels.value = res.data || []
-  } catch {
-    // ignore
+  } catch (e) {
+    setApiError(e, '级别列表加载失败')
   }
 }
 
@@ -653,8 +656,8 @@ async function saveCategory() {
     }
     showCatDialog.value = false
     await fetchCategories()
-  } catch {
-    // error handled by interceptor
+  } catch (e) {
+    setApiError(e, '新增分类目录失败')
   } finally {
     submitting.value = false
   }
@@ -670,8 +673,9 @@ async function handleDeleteCategory(data: any) {
     await deleteCategory(tplId, data.id)
     ElMessage.success('已删除')
     await fetchCategories()
-  } catch {
-    // cancelled or error
+  } catch (e) {
+    if (e === 'cancel' || e === 'close') return
+    setApiError(e, '删除分类目录失败')
   }
 }
 
@@ -744,8 +748,8 @@ async function saveFeature() {
     }
     showFeatDialog.value = false
     await fetchFeatures()
-  } catch {
-    // error handled by interceptor
+  } catch (e) {
+    setApiError(e, '保存数据特征失败')
   } finally {
     submitting.value = false
   }
@@ -754,8 +758,8 @@ async function saveFeature() {
 async function toggleFeature(row: any) {
   try {
     await updateFeature(tplId, row.id, { is_active: row.is_active })
-  } catch {
-    // reverted by el-switch? handled in catch
+  } catch (e) {
+    setApiError(e, '更新数据特征失败')
   }
 }
 
@@ -769,8 +773,9 @@ async function handleDeleteFeature(row: any) {
     await deleteFeature(tplId, row.id)
     ElMessage.success('已删除')
     await fetchFeatures()
-  } catch {
-    // cancelled
+  } catch (e) {
+    if (e === 'cancel' || e === 'close') return
+    setApiError(e, '删除数据特征失败')
   }
 }
 
@@ -865,8 +870,8 @@ async function saveDataType() {
     }
     showDtDialog.value = false
     await fetchDataTypes()
-  } catch {
-    // error handled by interceptor
+  } catch (e) {
+    setApiError(e, '保存数据类型失败')
   } finally {
     submitting.value = false
   }
@@ -882,8 +887,9 @@ async function handleDeleteDataType(row: any) {
     await deleteDataType(tplId, row.id)
     ElMessage.success('已删除')
     await fetchDataTypes()
-  } catch {
-    // cancelled
+  } catch (e) {
+    if (e === 'cancel' || e === 'close') return
+    setApiError(e, '删除数据类型失败')
   }
 }
 

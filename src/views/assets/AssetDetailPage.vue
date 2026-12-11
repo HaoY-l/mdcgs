@@ -161,6 +161,9 @@ import { ArrowLeft, ArrowDown, ArrowRight, FolderOpened, Folder, Coin } from '@e
 import { getAssetDetail, getAssetSamples } from '@/api/assets'
 import { useUserStore } from '@/store/user'
 import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT } from '@/utils/chart-palette'
+import { useApiError } from '@/composables/useApiError'
+
+const { setApiError } = useApiError()
 
 const route = useRoute()
 const assetId = Number(route.params.id)
@@ -216,8 +219,9 @@ async function loadTableColumns(tbl: any) {
     const data = res.data || {}
     tbl.columns = data.items || []
     tbl._colsLoaded = true
-  } catch {
+  } catch (e) {
     tbl.columns = []
+    setApiError(e, '字段列表加载失败')
   } finally {
     tbl._colsLoading = false
   }
@@ -250,8 +254,9 @@ async function loadTablesOfDb(row: any, page: number) {
     row.tableTotal = data.total || 0
     row.tablePage = page
     row.tablesLoaded = true
-  } catch {
+  } catch (e) {
     row.tables = []
+    setApiError(e, '表列表加载失败')
   } finally {
     row.tableLoading = false
   }
@@ -295,8 +300,9 @@ async function fetchSampleDbs() {
     const res = await getAssetDatabases(assetId, { page_size: 9999 })
     const items = res.data?.items || res.data || []
     sampleDbList.value = Array.isArray(items) ? items : []
-  } catch {
+  } catch (e) {
     sampleDbList.value = []
+    setApiError(e, '数据库列表加载失败')
   }
 }
 
@@ -315,8 +321,9 @@ async function loadSampleTables() {
     const res = await getAssetTables(assetId, { database_id: sampleDbId.value, page_size: 9999 })
     const items = res.data?.items || res.data || []
     sampleTables.value = (Array.isArray(items) ? items : []).map((t: any) => ({ id: t.id || t.table_id, name: t.name }))
-  } catch {
+  } catch (e) {
     sampleTables.value = []
+    setApiError(e, '表列表加载失败')
   }
 }
 
@@ -334,8 +341,9 @@ async function loadSampleColumns() {
     const res = await getAssetColumns(assetId, { table_id: sampleTableId.value, page_size: 9999 })
     const items = res.data?.items || res.data || []
     sampleColumns.value = (Array.isArray(items) ? items : []).map((c: any) => ({ id: c.id, name: c.name }))
-  } catch {
+  } catch (e) {
     sampleColumns.value = []
+    setApiError(e, '字段列表加载失败')
   }
 }
 

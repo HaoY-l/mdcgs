@@ -460,9 +460,51 @@
                 <span class="tip">文件资产的摘要内容是否脱敏展示</span>
               </el-form-item>
             </el-form>
+            <!-- 生成选项：是否在 Word 中写入附录C 完整明细表（默认不写） -->
+            <div class="gen-option">
+              <el-checkbox v-model="includeDetailAppendix">
+                在 Word 中包含附录 C 完整明细表
+              </el-checkbox>
+              <div class="field-hint">
+                默认不勾选：附录 C 不写入 10 万行以上的字段明细，生成快、文件小；
+                勾选后会写入全部明细（数据量大时耗时明显变长、文件体积成倍增加）。
+                两种情况的正文统计口径（资产数、字段数、敏感占比等）完全一致。
+              </div>
+            </div>
+            <!-- 生成进度：生成中展示进度条与当前步骤；生成中禁止再次生成 -->
+            <div v-if="genStatus.status === 'generating'" class="gen-progress">
+              <el-progress
+                :percentage="genStatus.progress || 0"
+                :stroke-width="10"
+                striped
+                striped-flow
+                :duration="18"
+              />
+              <div class="gen-progress-step">
+                <el-icon class="gen-progress-icon"><Loading /></el-icon>
+                {{ genStatus.current_step || '正在生成报告…' }}
+                <span class="gen-progress-tip">（生成中不可重复生成，完成后可修改内容再重新生成）</span>
+              </div>
+            </div>
             <div class="gen-row">
-              <el-button type="primary" :loading="generating" @click="generate">
-                <el-icon style="margin-right: 4px"><Document /></el-icon>生成 Word 报告
+              <el-button
+                type="primary"
+                :loading="generating || genStatus.status === 'generating'"
+                :disabled="genStatus.status === 'generating'"
+                @click="generate"
+              >
+                <el-icon style="margin-right: 4px"><Document /></el-icon>
+                {{ genStatus.status === 'generating' ? '生成中…' : '生成 Word 报告' }}
+              </el-button>
+              <!-- 生成中可主动停止：卡住时不必干等，停止后可重新生成 -->
+              <el-button
+                v-if="genStatus.status === 'generating'"
+                type="warning"
+                plain
+                :loading="cancelling"
+                @click="stopGeneration"
+              >
+                <el-icon style="margin-right: 4px"><VideoPause /></el-icon>停止生成
               </el-button>
               <el-button
                 v-if="lastReportId && reportReady && !contentStale"
@@ -480,6 +522,14 @@
                 title="内容已修改，请重新生成报告后再下载"
                 class="stale-alert"
               />
+              <el-alert
+                v-if="genStatus.status === 'failed'"
+                type="error"
+                :closable="false"
+                show-icon
+                :title="genStatus.error_message || '报告生成失败，请重新生成'"
+                class="stale-alert"
+              />
             </div>
           </div>
         </div>
@@ -495,6 +545,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Plus, Document, Select, ArrowLeft, CircleCheckFilled, CircleCloseFilled, MagicStick, Download,
+  Loading, VideoPause,
 } from '@element-plus/icons-vue'
 import PageShell from '@/components/common/PageShell.vue'
 import { downloadReport as downloadTaskReport, previewReport } from '@/api/reports'
@@ -502,7 +553,8 @@ import {
   createClassificationReport, getClassificationReport, updateClassificationReport,
   getClassificationReportMissing, generateClassificationReport, getClassificationPrefill,
   getClassificationScopeAssets, getClassificationStandards, getClassificationAiDraft,
-  getClassificationIndustryBasis,
+  getClassificationIndustryBasis, getClassificationGenerationStatus,
+  cancelClassificationGeneration,
   type MissingItem,
 } from '@/api/classificationReport'
 import { getTemplates } from '@/api/classification'
@@ -519,9 +571,24 @@ const STEPS = [
 const step = ref(0)
 const saving = ref(false)
 const generating = ref(false)
+/** 停止生成中 */
+const cancelling = ref(false)
+/** 报告生成状态（进度条 / 生成中禁用） */
+const genStatus = reactive<{
+  status: string; progress: number; current_step: string;
+  report_id: number | null; report_no: string | null;
+  file_size: number | null; error_message: string | null;
+  need_regenerate: boolean; updated_at: string | null;
+}>({
+  status: 'none', progress: 0, current_step: '', report_id: null,
+  report_no: null, file_size: null, error_message: null,
+  need_regenerate: false, updated_at: null,
+})
 const missingItems = ref<MissingItem[]>([])
 const sysTab = ref('assets')
 const maskFileContent = ref(true)
+/** 是否在 Word 中写入附录C 完整明细表（默认不写：10w+ 行明细会显著拖慢生成） */
+const includeDetailAppendix = ref(false)
 const aiLoading = ref(false)
 const aiFilledFields = ref<string[]>([])
 /** 最近一次生成的报告（task_report.id），用于页面内下载 */
@@ -796,13 +863,18 @@ async function openEditor(id: number) {
       } catch { /* 标准预置失败不阻断编辑 */ }
     }
     // 已生成过报告 → 恢复页面内下载入口
+    // 注意：这里不能直接置 reportReady=true，
+    // 因为 task_report 记录可能是「生成失败 / 生成中断」状态（此时后端会拒绝下载并返回 400）。
+    // 真正的可下载状态统一由 fetchGenerationStatus() 按后端状态设置。
     if (d?.report_id) {
       lastReportId.value = d.report_id
-      reportReady.value = true
+      reportReady.value = false
       contentStale.value = !!d.need_regenerate
     }
     await fetchPrefill()
     await checkMissing()
+    // 恢复生成状态（若之前有任务在生成，刷新后继续显示进度）
+    await fetchGenerationStatus()
   } catch (e: any) {
     ElMessage.error(e?.message || '加载失败')
   }
@@ -867,6 +939,52 @@ async function saveAll() {
   }
 }
 
+/** 停止正在进行的报告生成 */
+async function stopGeneration() {
+  if (!form.id) return
+  cancelling.value = true
+  try {
+    await cancelClassificationGeneration(form.id)
+    ElMessage.info('已请求停止生成，请稍候')
+  } catch (e: any) {
+    ElMessage.error(e?.message || '停止失败')
+  } finally {
+    cancelling.value = false
+  }
+}
+
+/** 查询报告生成状态（页面加载/刷新后恢复进度） */
+async function fetchGenerationStatus() {
+  if (!form.id) return
+  try {
+    const d: any = await getClassificationGenerationStatus(form.id)
+    Object.assign(genStatus, {
+      status: d?.status || 'none',
+      progress: Number(d?.progress || 0),
+      current_step: d?.current_step || '',
+      report_id: d?.report_id || null,
+      report_no: d?.report_no || null,
+      file_size: d?.file_size || null,
+      error_message: d?.error_message || null,
+      need_regenerate: !!d?.need_regenerate,
+      updated_at: d?.updated_at || null,
+    })
+    if (d?.report_id) lastReportId.value = d.report_id
+    // 已有任务在生成 → 恢复轮询（页面刷新后不丢进度）
+    if (d?.status === 'generating') {
+      reportReady.value = false
+      contentStale.value = false
+      pollReportReady(d.report_id)
+    } else if (d?.status === 'completed') {
+      reportReady.value = true
+      contentStale.value = !!d?.need_regenerate
+    } else {
+      // 失败 / 中断 / 未生成：没有可下载文件，隐藏下载按钮，避免点击后 400
+      reportReady.value = false
+    }
+  } catch { /* 状态查询失败不阻断编辑 */ }
+}
+
 async function checkMissing() {
   if (!form.id) { missingItems.value = []; return }
   try {
@@ -899,15 +1017,20 @@ async function generate() {
     const d = await generateClassificationReport(form.id, {
       title: form.title,
       mask_file_content: maskFileContent.value,
+      include_detail_appendix: includeDetailAppendix.value,
     })
     missingItems.value = d.missing || []
     lastReportId.value = d.id || null
     reportReady.value = false
     contentStale.value = false
+    // 立即切到「生成中」，进度由轮询更新
+    genStatus.status = 'generating'
+    genStatus.progress = 0
+    genStatus.current_step = '排队中'
     if (d.missing_count) {
       ElMessage.warning(`还有 ${d.missing_count} 项未填写完整，仍可生成，未填写的内容将留空`)
     } else {
-      ElMessage.success('报告正在生成中，请稍后下载')
+      ElMessage.success('报告正在生成中（数据量大时需 1-3 分钟），完成后可下载')
     }
     pollReportReady(d.id)
   } catch (e: any) {
@@ -921,14 +1044,28 @@ function sleep(ms: number) {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
 
-/** 轮询生成状态，完成后可下载 */
+/** 轮询生成状态，完成后可下载
+ *
+ * 轮询上限从 60 秒放宽到 10 分钟：
+ * 数据量大时（10w+ 字段）Word 报告生成需要 1-3 分钟，
+ * 原先 40 次 × 1.5 秒 = 60 秒就静默结束，用户永远等不到「可下载」。
+ * 同时区分「请求超时（继续等）」与「生成失败（停止）」。
+ */
+const POLL_MAX_TIMES = 120
+const POLL_INTERVAL_MS = 5000
+
 async function pollReportReady(reportId: number) {
-  for (let i = 0; i < 40; i += 1) {
-    await sleep(1500)
+  for (let i = 0; i < POLL_MAX_TIMES; i += 1) {
+    await sleep(POLL_INTERVAL_MS)
     try {
       const data: any = await previewReport(reportId)
+      // 同步进度到进度条
+      genStatus.status = data?.status || genStatus.status
+      genStatus.progress = Number(data?.progress || 0)
+      genStatus.current_step = data?.current_step || genStatus.current_step
       if (data?.status === 'completed') {
         reportReady.value = true
+        contentStale.value = false
         ElMessage.success('报告已生成，可直接下载')
         return
       }
@@ -936,8 +1073,15 @@ async function pollReportReady(reportId: number) {
         ElMessage.error(data?.error_message || '报告生成失败')
         return
       }
-    } catch { /* 继续轮询 */ }
+    } catch (e: any) {
+      // 单次请求超时/网络抖动不终止轮询（报告仍在后台生成）
+      const code = e?.code
+      if (code && code !== 'ECONNABORTED' && code !== 'ETIMEDOUT') {
+        // 非超时类错误连续出现，交由外层提示；这里继续等待一次
+      }
+    }
   }
+  ElMessage.info('报告仍在生成中（数据量大时需 1-3 分钟），请稍后在报告中心查看')
 }
 
 /** 下载已生成的报告 */
@@ -970,10 +1114,23 @@ onMounted(async () => {
     // 从报告中心进入：打开该档期
     await openEditor(Number(qid))
     // gen=1：报告中心点「下载」但尚未生成 → 定位到「汇总与报告」并自动生成
+    // 这是「一次性动作」：必须立刻从路由里去掉，
+    // 否则每次刷新页面都会重复触发生成（后端虽会拒绝重复生成，
+    // 但用户会看到一堆「已有报告正在生成中」的报错）。
     if (route.query.gen === '1') {
       step.value = 3
       await nextTick()
-      await generate()
+      const q: any = { ...route.query }
+      delete q.gen
+      router.replace({ path: route.path, query: q })
+      // 只有当前没有正在生成的任务时才自动生成
+      await fetchGenerationStatus()
+      if (genStatus.status !== 'generating') {
+        await generate()
+      }
+    } else {
+      // 普通进入：恢复生成状态（页面刷新后不丢进度）
+      await fetchGenerationStatus()
     }
   } else {
     // 新建：仅初始化表单，点「保存」后才落库生成草稿
@@ -985,6 +1142,28 @@ onMounted(async () => {
 
 <style scoped>
 .cr-page { display: flex; flex-direction: column; gap: 16px; }
+/* 生成选项（附录C 明细表开关） */
+.gen-option {
+  margin: 12px 0 14px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-default);
+  border-radius: 8px;
+  background: var(--bg-surface-sunken);
+}
+.gen-option .field-hint { margin-top: 4px; }
+
+.gen-progress { margin-bottom: 14px; }
+.gen-progress-step {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--fg-subtle);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gen-progress-icon { animation: gen-spin 1.1s linear infinite; }
+.gen-progress-tip { color: var(--fg-placeholder); }
+@keyframes gen-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
 .cr-bar { margin-bottom: 0; }
 
 .cr-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -1013,21 +1192,52 @@ onMounted(async () => {
 .cr-head-no { font-size: 12px; color: var(--fg-subtle); font-family: monospace; }
 .cr-head-right { display: flex; gap: 8px; }
 
-.stepper { display: flex; gap: 8px; flex-wrap: wrap; }
-.stepper-item {
-  display: flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: pointer;
-  border: 1px solid var(--border-default); border-radius: 8px; background: var(--bg-surface);
+/* 步骤条：与「数据安全风险评估报告」保持一致，
+   四个步骤卡片等分占满一整行（窄屏时横向滚动，不再换行挤成两排） */
+.stepper {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  overflow-x: auto;
 }
-.stepper-item.active { border-color: var(--accent-text); background: var(--bg-surface-sunken); }
-.stepper-item.done { opacity: 0.75; }
+.stepper-item {
+  flex: 1 0 auto;
+  min-width: 220px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  cursor: pointer;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  transition: color, background-color, border-color, box-shadow, transform, opacity 0.2s;
+}
+.stepper-item:hover { border-color: var(--accent-text); }
+.stepper-item.active {
+  border-color: var(--accent-text);
+  background: var(--bg-surface-sunken);
+  box-shadow: 0 0 0 3px rgba(46, 134, 171, 0.12);
+}
+.stepper-item.done { border-color: var(--accent-bright); }
 .stepper-dot {
-  width: 22px; height: 22px; border-radius: 50%; background: var(--bg-surface-sunken);
-  display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--bg-surface-sunken);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
 }
 .stepper-item.active .stepper-dot { background: var(--accent-text); color: #fff; }
+.stepper-item.done .stepper-dot { background: var(--accent-bright); color: #fff; }
 .stepper-text { line-height: 1.25; }
-.stepper-title { font-size: 13px; font-weight: 600; color: var(--fg-default); }
-.stepper-desc { font-size: 11px; color: var(--fg-subtle); }
+.stepper-title { font-size: 14px; font-weight: 600; color: var(--fg-default); white-space: nowrap; }
+.stepper-desc { font-size: 12px; color: var(--fg-subtle); margin-top: 2px; white-space: nowrap; }
 
 .pane { display: flex; flex-direction: column; gap: 14px; }
 .card { background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 10px; }

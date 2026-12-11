@@ -86,6 +86,9 @@ import { getRoles, getPermissions, getRole, createRole, updateRole, deleteRole, 
 import PageShell from '@/components/common/PageShell.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import ActionColumn from '@/components/common/ActionColumn.vue'
+import { useApiError } from '@/composables/useApiError'
+
+const { setApiError } = useApiError()
 
 const loading = ref(false)
 const submitting = ref(false)
@@ -96,6 +99,8 @@ const isEdit = ref(false)
 const editId = ref<number | null>(null)
 const permissionTree = ref<PermissionCategory[]>([])
 const selectedPermissions = ref<string[]>([])
+// 角色原有的权限（用于保存时保留权限树中已不存在的历史权限）
+const originalPermissions = ref<Record<string, boolean>>({})
 const permissionsLoading = ref(false)
 
 const form = reactive({
@@ -120,9 +125,17 @@ const isIndeterminate = computed(() => {
   return checked.length > 0 && checked.length < allPerms.length
 })
 
+// 权限树中不存在、但角色原本拥有的历史权限（保存时不能丢）
+function getExtraPermissions(): string[] {
+  const allPerms = permissionTree.value.flatMap(cat => cat.permissions.map(p => p.key))
+  return Object.entries(originalPermissions.value)
+    .filter(([k, v]) => v === true && !allPerms.includes(k))
+    .map(([k]) => k)
+}
+
 function handleSelectAll(val: CheckboxValueType) {
   const allPerms = permissionTree.value.flatMap(cat => cat.permissions.map(p => p.key))
-  selectedPermissions.value = val ? [...allPerms] : []
+  selectedPermissions.value = val ? [...allPerms, ...getExtraPermissions()] : []
 }
 
 function getPermissionCount(permissions: Record<string, boolean> | null): number | string {
@@ -157,6 +170,7 @@ function resetForm() {
   form.description = ''
   form.is_system = 0
   selectedPermissions.value = []
+  originalPermissions.value = {}
   isEdit.value = false
   editId.value = null
 }
@@ -183,6 +197,7 @@ async function handleEdit(row: any) {
   try {
     const res = await getRole(row.id)
     const perms = res.data?.permissions || {}
+    originalPermissions.value = { ...perms }
     if (perms['*']) {
       // 全选
       const allPerms = permissionTree.value.flatMap(cat => cat.permissions.map(p => p.key))
@@ -192,8 +207,9 @@ async function handleEdit(row: any) {
         .filter(([, v]) => v === true)
         .map(([k]) => k)
     }
-  } catch {
+  } catch (e) {
     selectedPermissions.value = []
+    setApiError(e, '权限数据加载失败')
   }
 
   showDialog.value = true
@@ -212,12 +228,18 @@ async function handleSave() {
   // 构建权限对象
   const permissions: Record<string, boolean> = {}
   const allPerms = permissionTree.value.flatMap(cat => cat.permissions.map(p => p.key))
+  const extraPerms = getExtraPermissions()
+  const selected = new Set<string>([...selectedPermissions.value, ...extraPerms])
 
-  if (selectedPermissions.value.length === allPerms.length) {
+  if (allPerms.length > 0 && allPerms.every(k => selected.has(k))) {
     permissions['*'] = true
   } else {
     for (const k of allPerms) {
-      permissions[k] = selectedPermissions.value.includes(k)
+      permissions[k] = selected.has(k)
+    }
+    // 保留权限树中已不存在的历史权限，避免编辑保存后丢失
+    for (const k of extraPerms) {
+      permissions[k] = true
     }
   }
 

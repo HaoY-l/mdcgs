@@ -37,7 +37,17 @@ export async function refreshToken(refresh_token: string) {
 }
 
 export async function changePassword(old_password: string, new_password: string) {
-  return client.post('/auth/password/change', { old_password, new_password })
+  const res = await client.post('/auth/password/change', { old_password, new_password })
+  // 后端改密后密码版本号+1，旧令牌立即失效，必须保存返回的新令牌，
+  // 否则改完密码会被踢回登录页（密码过期强制改密流程依赖这一点）
+  const data = res.data
+  if (data?.access_token) {
+    localStorage.setItem('access_token', data.access_token)
+    if (data.refresh_token) {
+      localStorage.setItem('refresh_token', data.refresh_token)
+    }
+  }
+  return res
 }
 
 export async function getMe(): Promise<UserInfo> {

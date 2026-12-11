@@ -108,6 +108,9 @@ import {
   refreshLevels,
   saveLevelDisplayMode,
 } from '@/composables/useLevels'
+import { useApiError } from '@/composables/useApiError'
+
+const { setApiError } = useApiError()
 
 const loading = ref(false)
 const levels = ref<any[]>([])
@@ -134,9 +137,10 @@ async function handleDisplayModeChange(val: string | number | boolean | undefine
     displayMode.value = levelDisplayMode.value
     await refreshLevels()
     ElMessage.success('级别显示方式已更新，全站生效')
-  } catch {
+  } catch (e) {
     await loadLevelDisplayMode(true)
     displayMode.value = levelDisplayMode.value
+    setApiError(e, '级别显示方式保存失败')
   }
 }
 
@@ -193,8 +197,8 @@ async function saveEdit(row: any) {
     // 刷新共享分级数据：全站（含其他页面）立即用上新的名称
     await refreshLevels()
     ElMessage.success('保存成功')
-  } catch {
-    // error handled by interceptor
+  } catch (e) {
+    setApiError(e, '级别更新失败')
   }
 }
 
@@ -212,9 +216,10 @@ async function handleToggleActive(row: any) {
     if (!row.is_active) {
       fetchLevels()
     }
-  } catch {
+  } catch (e) {
     // 失败则恢复switch状态
     row.is_active = row.is_active ? 0 : 1
+    setApiError(e, '状态更新失败')
   }
 }
 
@@ -228,8 +233,8 @@ async function handleDelete(row: any) {
     await deleteLevel(row.id)
     ElMessage.success('删除成功')
     fetchLevels()
-  } catch {
-    // error handled by interceptor
+  } catch (e) {
+    setApiError(e, '删除级别失败')
   }
 }
 

@@ -114,6 +114,9 @@ import { getLevels } from '@/api/classification'
 import { getChartPalette, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT, onThemeChange, gradient, seqColor, seqGradient, CHART_BG, hgradient } from '@/utils/chart-palette'
 import { cssVar } from '@/utils/css-var'
 import { levelChartColor } from '@/utils/level-colors'
+import { useApiError } from '@/composables/useApiError'
+
+const { setApiError } = useApiError()
 
 // 级别颜色映射（动态加载）
 const levelColorMap = ref<Record<string, string>>({})
@@ -217,7 +220,9 @@ async function fetchStatistics() {
       c.valueDb = formatValue(data[c.dbKey], !!c.isRatio)
       c.valueFile = formatValue(data[c.fileKey], !!c.isRatio)
     })
-  } catch {}
+  } catch (e) {
+    setApiError(e, '统计数据加载失败')
+  }
 }
 
 async function fetchTrend() {
@@ -337,7 +342,10 @@ async function fetchDistribution(groupBy: string) {
   try {
     const res = await getDistribution({ group_by: groupBy, asset_type: chartAssetType.value })
     return (res.data?.distribution || []) as any[]
-  } catch { return [] }
+  } catch (e) {
+    setApiError(e, '分布数据加载失败')
+    return []
+  }
 }
 
 async function fetchBusinessDeptDist() {
@@ -437,7 +445,9 @@ async function loadRefreshInterval() {
         loadAll()
       }, interval * 1000)
     }
-  } catch {}
+  } catch (e) {
+    setApiError(e, '刷新配置加载失败')
+  }
 }
 
 

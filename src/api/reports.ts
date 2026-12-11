@@ -31,6 +31,10 @@ export interface PreviewData {
   status: ReportStatus
   message?: string
   error_message?: string
+  /** 生成进度 0-100（生成中用于进度条） */
+  progress?: number
+  /** 当前生成步骤文案 */
+  current_step?: string
 }
 
 // ===== 内部统一响应处理 =====
@@ -71,7 +75,16 @@ export async function downloadReport(id: number): Promise<void> {
     headers: { Authorization: `Bearer ${token}` },
   })
   if (!response.ok) {
-    throw new Error(`下载失败: ${response.status}`)
+    // 后端返回的错误体里带有真实原因（如「报告状态为 failed，暂不可下载」），
+    // 直接抛状态码会让人以为服务器出错，这里把后端消息透出来。
+    let msg = `下载失败: ${response.status}`
+    try {
+      const j: any = await response.json()
+      msg = j?.message || j?.detail || msg
+    } catch {
+      /* 非 JSON 响应，保留状态码文案 */
+    }
+    throw new Error(msg)
   }
   const contentDisposition = response.headers.get('content-disposition') || ''
   let fileName = `report_${id}.docx`

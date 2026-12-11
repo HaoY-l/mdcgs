@@ -27,6 +27,20 @@
       <div class="login-card">
         <h2 class="login-title">{{ isLdapLogin ? 'LDAP登录' : '登录' }}</h2>
         <p class="login-subtitle">欢迎回到数据分类分级管理系统</p>
+        <!-- 未授权 / 授权过期：行内提示，不弹窗；并禁用登录按钮 -->
+        <el-alert
+          v-if="licenseAlert"
+          type="warning"
+          show-icon
+          :closable="false"
+          class="login-license-alert"
+        >
+          <template #title>{{ licenseAlert }}</template>
+          <div class="login-license-actions">
+            <el-button link type="primary" @click="handleOpenLicense">去激活授权</el-button>
+            <span class="field-hint">激活成功后即可正常登录</span>
+          </div>
+        </el-alert>
         <el-form ref="formRef" :model="loginForm" :rules="rules" class="login-form" @keyup.enter="handleLogin">
           <el-form-item prop="username">
             <div class="input-label">用户名</div>
@@ -42,7 +56,14 @@
             </div>
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" size="large" class="login-btn" :loading="loading" @click="handleLogin">
+            <el-button
+              type="primary"
+              size="large"
+              class="login-btn"
+              :loading="loading"
+              :disabled="!!licenseAlert"
+              @click="handleLogin"
+            >
               {{ loading ? '登录中...' : (isLdapLogin ? 'LDAP登录' : '登录') }}
             </el-button>
           </el-form-item>
@@ -53,7 +74,7 @@
         <div class="login-links">
           <el-link type="primary" @click="handleOpenLicense">授权管理</el-link>
           <el-divider direction="vertical" />
-          <el-link type="primary" @click="isLdapLogin = !isLdapLogin">
+          <el-link type="primary" @click="toggleLoginMode">
             {{ isLdapLogin ? '本地登录' : 'LDAP登录' }}
           </el-link>
         </div>
@@ -116,7 +137,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { login, ldapLogin } from '@/api/auth'
 import { loadLevels, loadLevelDisplayMode } from '@/composables/useLevels'
-import { getLicenseInfo, activateLicense, deactivateLicense, getBranding, type LicenseInfo } from '@/api/system'
+import { getLicenseInfo, checkLicense, activateLicense, deactivateLicense, getBranding, type LicenseInfo } from '@/api/system'
 import { useUserStore } from '@/store/user'
 
 const router = useRouter()
@@ -125,7 +146,17 @@ const userStore = useUserStore()
 const formRef = ref()
 const loading = ref(false)
 const errorMsg = ref('')
-const isLdapLogin = ref(false)
+/** 授权状态提示（未授权 / 已过期）；非空时禁用登录按钮 */
+const licenseAlert = ref('')
+// 记住登录模式：LDAP 用户每次回来若被重置为「本地登录」，
+// 会用本地密码接口校验 LDAP 账号而失败（LDAP 账号无本地密码）。
+const isLdapLogin = ref(localStorage.getItem('mdcgs_login_mode') === 'ldap')
+
+/** 切换登录模式并持久化 */
+function toggleLoginMode() {
+  isLdapLogin.value = !isLdapLogin.value
+  localStorage.setItem('mdcgs_login_mode', isLdapLogin.value ? 'ldap' : 'local')
+}
 const customLogoUrl = ref('')
 const systemName = ref('MDCGS')
 
@@ -185,7 +216,42 @@ onMounted(() => {
     loginForm.password = savedPassword
     rememberPassword.value = true
   }
+  // 会话过期提示（由请求拦截器写入，这里行内展示，不弹窗）
+  try {
+    const expired = sessionStorage.getItem('mdcgs_session_expired')
+    if (expired) {
+      errorMsg.value = expired
+      sessionStorage.removeItem('mdcgs_session_expired')
+    }
+  } catch { /* ignore */ }
+  // 登录前先校验授权：未授权/已过期时在页面上方行内提示并禁用登录按钮
+  checkLicenseStatus()
 })
+
+/** 登录前授权校验（未授权 / 已过期 → 行内提示，登录按钮禁用） */
+async function checkLicenseStatus() {
+  try {
+    await checkLicense()
+    licenseAlert.value = ''
+  } catch (e: any) {
+    licenseAlert.value = extractErrorMessage(e, '系统未授权，请联系管理员')
+  }
+}
+
+/** 从异常中取出后端返回的真实错误信息 */
+function extractErrorMessage(err: any, fallback: string): string {
+  // 页面自己构造的错误（如「登录成功但获取用户信息失败」），直接用原文
+  if (err?.__userMessage) return err.message
+  const data = err?.response?.data
+  if (data?.message) return data.message
+  if (data?.detail) return data.detail
+  // 没有响应体：网络异常 / 超时，给出可读的中文提示
+  if (!err?.response && err?.message) {
+    if (String(err.message).includes('timeout')) return '请求超时，请稍后重试'
+    return '网络错误，请检查网络连接'
+  }
+  return fallback
+}
 
 async function handleLogin() {
   if (!formRef.value) return
@@ -200,6 +266,8 @@ async function handleLogin() {
     } else {
       res = await login(loginForm)
     }
+    // 记住登录模式
+    localStorage.setItem('mdcgs_login_mode', isLdapLogin.value ? 'ldap' : 'local')
     // 记住密码
     if (rememberPassword.value) {
       localStorage.setItem('remembered_username', loginForm.username)
@@ -209,7 +277,16 @@ async function handleLogin() {
       localStorage.removeItem('remembered_password')
     }
     const mustChangePassword = res.data?.must_change_password === 1
-    await userStore.fetchUserInfo()
+    // 登录本身已成功；获取用户信息失败不应被当成「登录失败」，
+    // 否则真实原因（如会话异常）会被覆盖成一句笼统的提示。
+    try {
+      await userStore.fetchUserInfo()
+    } catch (e: any) {
+      throw Object.assign(
+        new Error(extractErrorMessage(e, '登录成功，但获取用户信息失败，请重试')),
+        { __userMessage: true }
+      )
+    }
 
     // 登录后加载分级数据与模版级别形态
     // （useLevels 的模块级自动加载发生在登录之前，会 401，导致全站级别显示退回编码）
@@ -223,7 +300,8 @@ async function handleLogin() {
       router.push((route.query.redirect as string) || '/')
     }
   } catch (err: any) {
-    errorMsg.value = err?.response?.data?.message || '登录失败，请检查用户名和密码'
+    // 错误只在按钮下方展示，不再叠加顶部 toast
+    errorMsg.value = extractErrorMessage(err, '登录失败，请检查用户名和密码')
   } finally {
     loading.value = false
   }
@@ -257,6 +335,7 @@ async function handleActivateLicense() {
   activateLoading.value = true
   try {
     const res = await activateLicense(licenseKeyForm.license_key) as any
+    await checkLicenseStatus()
     ElMessage.success(res?.message || '授权激活成功')
     licenseKeyForm.license_key = ''
     await loadLicenseInfo()
@@ -536,6 +615,9 @@ async function handleDeactivateLicense() {
 .login-btn:active {
   transform: translateY(0);
 }
+.login-license-alert { margin-bottom: 14px; }
+.login-license-actions { margin-top: 4px; display: flex; align-items: center; gap: 8px; }
+
 .login-error { margin-top: 16px; }
 .login-links {
   margin-top: 16px;

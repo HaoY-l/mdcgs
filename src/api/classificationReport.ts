@@ -113,6 +113,18 @@ export async function generateClassificationReport(id: number, data: Record<stri
   return res.data
 }
 
+/** 查询报告档期当前的生成状态与进度（页面刷新后恢复进度用） */
+/** 取消正在进行的报告生成 */
+export async function cancelClassificationGeneration(id: number) {
+  const res: any = await client.post(`/classification-reports/${id}/cancel-generation`)
+  return res.data
+}
+
+export async function getClassificationGenerationStatus(id: number) {
+  const res: any = await client.get(`/classification-reports/${id}/generation-status`)
+  return res.data
+}
+
 /** 系统数据预填（可按评估范围 + 分类模板过滤统计口径） */
 export async function getClassificationPrefill(params: {
   db_asset_ids?: string; file_asset_ids?: string; template_id?: number

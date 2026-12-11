@@ -203,6 +203,19 @@
         </router-view>
       </main>
     </div>
+
+    <!-- 底部行内错误提示（替代原来的顶部弹窗）：
+         页面自己处理过的错误不会出现在这里（页面在自己的位置显示），
+         这里只兜底「没人接住的错误」，且不遮挡页面内容。 -->
+    <transition name="fade-slide">
+      <div v-if="apiError" class="inline-error-bar">
+        <el-icon class="inline-error-icon"><WarningFilled /></el-icon>
+        <span class="inline-error-text">{{ apiError }}</span>
+        <el-button link class="inline-error-close" @click="clearApiError()">
+          <el-icon><Close /></el-icon>
+        </el-button>
+      </div>
+    </transition>
   </div>
 
   <!-- 文档下载弹窗 -->
@@ -251,6 +264,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useApiError, installUnhandledErrorHandler } from '@/composables/useApiError'
+import { WarningFilled, Close } from '@element-plus/icons-vue'
 import { useUserStore } from '@/store/user'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { getBranding } from '@/api/system'
@@ -264,6 +279,10 @@ import {
 
 const route = useRoute()
 const router = useRouter()
+const { apiError, setApiErrorText, clearApiError } = useApiError()
+
+// 路由切换时清空底部错误条，避免上一页的错误留在新页面上
+watch(() => route.path, () => clearApiError())
 const userStore = useUserStore()
 
 const isCollapse = ref(false)
@@ -558,6 +577,8 @@ function iconSvg(icon: string): string {
 }
 
 onMounted(() => {
+  // 兜底：没人接住的接口错误 → 底部行内错误条（不弹顶部提示）
+  installUnhandledErrorHandler()
   if (!userStore.userInfo) {
     userStore.fetchUserInfo().catch(() => router.push('/login'))
   }
@@ -1174,4 +1195,28 @@ onUnmounted(() => {
   color: var(--fg-inverse);
   border-color: var(--accent-solid);
 }
+/* 底部行内错误条（替代顶部弹窗） */
+.inline-error-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(720px, calc(100vw - 48px));
+  padding: 10px 14px;
+  border: 1px solid var(--color-danger-300, #f56c6c);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--fg-default);
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+.inline-error-icon { color: #f56c6c; flex-shrink: 0; }
+.inline-error-text { flex: 1; word-break: break-word; }
+.inline-error-close { flex-shrink: 0; color: var(--fg-subtle); }
+
 </style>

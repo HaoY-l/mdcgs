@@ -164,46 +164,6 @@ export async function deleteSystemLog(id: string) {
 }
 
 // ============================================================
-// 审核申请
-// ============================================================
-
-export async function getAuditApplications(params: Record<string, any>) {
-  return client.get('/audit-applications', { params })
-}
-
-export async function getAuditApplication(id: number) {
-  return client.get(`/audit-applications/${id}`)
-}
-
-export async function approveApplication(id: number, comment?: string) {
-  return client.post(`/audit-applications/${id}/approve`, { comment })
-}
-
-export async function rejectApplication(id: number, comment?: string) {
-  return client.post(`/audit-applications/${id}/reject`, { comment })
-}
-
-// ============================================================
-// 授权码管理
-// ============================================================
-
-export async function getAuthorizations(params: Record<string, any>) {
-  return client.get('/authorizations', { params })
-}
-
-export async function getAuthorization(id: number) {
-  return client.get(`/authorizations/${id}`)
-}
-
-export async function createAuthorization(data: Record<string, any>) {
-  return client.post('/authorizations', data)
-}
-
-export async function invalidateAuthorization(id: number) {
-  return client.post(`/authorizations/${id}/invalidate`)
-}
-
-// ============================================================
 // 安全设置 - 审计日志设置
 // ============================================================
 
@@ -266,14 +226,6 @@ export async function testDataAppConnection(id: number) {
 // IP白名单
 // ============================================================
 
-export async function getIpWhitelist() {
-  return client.get('/ip-whitelist')
-}
-
-export async function updateIpWhitelist(data: Record<string, any>) {
-  return client.put('/ip-whitelist', data)
-}
-
 // ============================================================
 // 密码策略
 // ============================================================
@@ -329,6 +281,12 @@ export async function getMachineCode() {
 
 export async function getLicenseInfo() {
   return client.get('/license/info-public')
+}
+
+/** 登录前校验授权（公开接口，无需登录）
+ *  未授权/已过期时后端返回 400 + message，由登录页在页内行内展示 */
+export async function checkLicense() {
+  return client.get('/license/check')
 }
 
 export async function activateLicense(license_key: string) {

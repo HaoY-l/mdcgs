@@ -262,6 +262,18 @@ export async function updateRiskAssessment(id: number, data: Record<string, any>
   return put<RiskAssessment>(`/risk-assessments/${id}`, data)
 }
 
+/** 查询评估单当前的报告生成状态与进度（页面刷新后恢复进度用） */
+/** 取消正在进行的报告生成 */
+export async function cancelRiskGeneration(id: number) {
+  const res: any = await client.post(`/risk-assessments/${id}/cancel-generation`)
+  return res.data
+}
+
+export async function getRiskGenerationStatus(id: number) {
+  const res: any = await client.get(`/risk-assessments/${id}/generation-status`)
+  return res.data
+}
+
 export async function deleteRiskAssessment(id: number) {
   return del<{ id: number }>(`/risk-assessments/${id}`)
 }

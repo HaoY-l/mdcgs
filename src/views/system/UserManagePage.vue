@@ -9,7 +9,13 @@
       <el-table-column prop="username" label="用户账号" min-width="120" />
       <el-table-column label="来源" min-width="80">
         <template #default="{ row }">
-          <el-tag v-if="row.auth_type === 'ldap'" type="warning" size="small">LDAP</el-tag>
+          <el-tooltip
+            v-if="row.auth_type === 'ldap'"
+            content="该账号密码由LDAP服务器管理，只能在LDAP服务器上重置"
+            placement="top"
+          >
+            <el-tag type="warning" size="small">LDAP</el-tag>
+          </el-tooltip>
           <el-tag v-else type="success" size="small">本地</el-tag>
         </template>
       </el-table-column>
@@ -148,18 +154,23 @@ function handleEdit(row: any) {
 }
 
 async function handleSave() {
-  if (!form.username) { ElMessage.warning('请输入用户账号'); return }
-  if (!/^[a-zA-Z0-9]{5,20}$/.test(form.username)) { ElMessage.warning('用户账号为5-20位字母数字'); return }
+  // 用户账号格式仅在「新增」时校验：编辑时账号不可修改，
+  // 其格式是历史既成事实（后端 UserUpdate 也不包含 username 字段），
+  // 若在这里校验，会导致短账号（如 test）等无法保存其他信息。
   if (!isEdit.value) {
+    if (!form.username) { ElMessage.warning('请输入用户账号'); return }
+    if (!/^[a-zA-Z0-9]{5,20}$/.test(form.username)) { ElMessage.warning('用户账号为5-20位字母数字'); return }
     if (!form.password) { ElMessage.warning('请输入密码'); return }
     if (!/^.{6,20}$/.test(form.password)) { ElMessage.warning('密码为6-20位'); return }
   }
   submitting.value = true
   try {
     const data: any = {
-      username: form.username, real_name: form.real_name, email: form.email,
+      real_name: form.real_name, email: form.email,
       role_id: form.role_id, status: form.status,
     }
+    // 编辑时账号不可修改，不提交 username
+    if (!isEdit.value) data.username = form.username
     if (form.password) data.password = form.password
     if (form.valid_range) {
       data.valid_from = form.valid_range[0]
@@ -214,10 +225,20 @@ function handleDelete(row: any) {
   }).catch(() => {})
 }
 
+function isLdapUser(row: any): boolean {
+  return row?.auth_type === 'ldap'
+}
+
 function getUserActions(row: any) {
+  const ldapTip = '该账号为LDAP账号，密码由LDAP服务器管理，请在LDAP服务器上重置密码'
   return [
     { label: '编辑', click: () => handleEdit(row) },
-    { label: '重置密码', click: () => handleResetPassword(row) },
+    {
+      label: '重置密码',
+      disabled: isLdapUser(row),
+      disabledTip: ldapTip,
+      click: () => handleResetPassword(row),
+    },
     { label: '删除', type: 'danger' as const, click: () => handleDelete(row) },
   ]
 }

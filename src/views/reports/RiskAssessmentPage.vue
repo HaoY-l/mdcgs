@@ -729,10 +729,23 @@
               <span class="gen-btn-wrap">
                 <el-button
                   type="primary"
-                  :loading="generating"
+                  :loading="generating || genStatus.status === 'generating'"
+                  :disabled="genStatus.status === 'generating'"
                   @click="handleGenerate"
                 >
-                  <el-icon style="margin-right: 4px"><Document /></el-icon>生成报告
+                  <el-icon style="margin-right: 4px"><Document /></el-icon>
+                  {{ genStatus.status === 'generating' ? '生成中…' : '生成报告' }}
+                </el-button>
+                <!-- 生成中可主动停止：卡住时不必干等，停止后可重新生成 -->
+                <el-button
+                  v-if="genStatus.status === 'generating'"
+                  type="warning"
+                  plain
+                  size="small"
+                  :loading="cancelling"
+                  @click="stopGeneration"
+                >
+                  <el-icon style="margin-right: 4px"><VideoPause /></el-icon>停止生成
                 </el-button>
               </span>
               <el-button
@@ -745,7 +758,24 @@
               </el-button>
             </div>
 
-            <div v-if="genProgress" class="gen-progress">
+            <!-- 生成进度条：生成中展示进度与当前步骤；生成中禁止再次生成 -->
+            <div v-if="genStatus.status === 'generating'" class="gen-progress-bar">
+              <el-progress
+                :percentage="genStatus.progress || 0"
+                :stroke-width="10"
+                striped
+                striped-flow
+                :duration="18"
+              />
+              <div class="gen-progress-step">
+                <el-icon class="is-loading"><Loading /></el-icon>
+                {{ genStatus.current_step || '正在生成报告…' }}
+                <span class="gen-progress-tip">（生成中不可重复生成，完成后可修改内容再重新生成）</span>
+              </div>
+            </div>
+
+            <!-- 旧提示行：仅在「非生成中」状态显示（生成中由上方进度条统一展示，避免两条提示并存） -->
+            <div v-if="genProgress && genStatus.status !== 'generating'" class="gen-progress">
               <el-icon class="is-loading"><Loading /></el-icon>
               <span>{{ genProgress }}</span>
             </div>
@@ -777,7 +807,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Search, Plus, ArrowLeft, Select, Document, Loading, Download,
-  CircleCheckFilled, WarningFilled, InfoFilled,
+  CircleCheckFilled, WarningFilled, InfoFilled, VideoPause,
 } from '@element-plus/icons-vue'
 import PageShell from '@/components/common/PageShell.vue'
 import {
@@ -794,6 +824,8 @@ import {
   deleteRiskAsset,
   riskAssetUrl,
   getRiskChapterSpecs,
+  getRiskGenerationStatus,
+  cancelRiskGeneration,
   type RiskFramework,
   type RiskPrefill,
   type RiskAssessment,
@@ -856,6 +888,17 @@ const filterResult = ref('')
 const genFormat = ref<'word'>('word')
 const genTitle = ref('')
 const generating = ref(false)
+/** 停止生成中 */
+const cancelling = ref(false)
+/** 报告生成状态（进度条 / 生成中禁用） */
+const genStatus = reactive<{
+  status: string; progress: number; current_step: string;
+  report_id: number | null; report_no: string | null;
+  file_size: number | null; error_message: string | null; updated_at: string | null;
+}>({
+  status: 'none', progress: 0, current_step: '', report_id: null,
+  report_no: null, file_size: null, error_message: null, updated_at: null,
+})
 const genProgress = ref('')
 const previewHtml = ref('')
 const lastReportId = ref<number | null>(null)
@@ -1535,10 +1578,22 @@ onMounted(async () => {
     // 从报告中心进入：打开该评估单
     await openEditor(Number(qid))
     // gen=1：报告中心点「下载」但尚未生成 → 定位到「汇总与报告」并自动生成
+    // 这是「一次性动作」：必须立刻从路由里去掉，
+    // 否则每次刷新页面都会重复触发生成。
     if (route.query.gen === '1') {
       step.value = 3
       await nextTick()
-      await handleGenerate()
+      const q: any = { ...route.query }
+      delete q.gen
+      router.replace({ path: route.path, query: q })
+      // 只有当前没有正在生成的任务时才自动生成
+      await fetchGenerationStatus()
+      if (genStatus.status !== 'generating') {
+        await handleGenerate()
+      }
+    } else {
+      // 普通进入：恢复生成状态（页面刷新后不丢进度）
+      await fetchGenerationStatus()
     }
   } else if (route.query.new === '1') {
     // 从报告中心点「新建报告 → 风险评估」进入：直接进入编辑界面
@@ -1632,6 +1687,8 @@ async function openEditor(id: number) {
     await loadAllAssetPreviews()
     genProgress.value = ''
     step.value = 0
+    // 恢复生成状态（若之前有任务在生成，刷新后继续显示进度）
+    await fetchGenerationStatus()
   } catch {
     ElMessage.error('获取评估详情失败')
   }
@@ -1739,6 +1796,46 @@ async function saveAll(silent = false) {
 /** 复制一份评估单（含全部结论），可继续编辑 */
 
 
+/** 停止正在进行的报告生成 */
+async function stopGeneration() {
+  if (!assessmentId.value) return
+  cancelling.value = true
+  try {
+    await cancelRiskGeneration(assessmentId.value)
+    ElMessage.info('已请求停止生成，请稍候')
+  } catch (e: any) {
+    ElMessage.error(e?.message || '停止失败')
+  } finally {
+    cancelling.value = false
+  }
+}
+
+/** 查询报告生成状态（页面加载/刷新后恢复进度） */
+async function fetchGenerationStatus() {
+  if (!assessmentId.value) return
+  try {
+    const d: any = await getRiskGenerationStatus(assessmentId.value)
+    Object.assign(genStatus, {
+      status: d?.status || 'none',
+      progress: Number(d?.progress || 0),
+      current_step: d?.current_step || '',
+      report_id: d?.report_id || null,
+      report_no: d?.report_no || null,
+      file_size: d?.file_size || null,
+      error_message: d?.error_message || null,
+      updated_at: d?.updated_at || null,
+    })
+    if (d?.report_id) lastReportId.value = d.report_id
+    // 已有任务在生成 → 恢复轮询（页面刷新后不丢进度）
+    if (d?.status === 'generating') {
+      reportReady.value = false
+      pollPreview(d.report_id)
+    } else if (d?.status === 'completed') {
+      reportReady.value = true
+    }
+  } catch { /* 状态查询失败不阻断编辑 */ }
+}
+
 async function handleGenerate() {
   if (!assessmentId.value) {
     ElMessage.warning('请先保存评估')
@@ -1761,7 +1858,12 @@ async function handleGenerate() {
       description: `评估编号 ${form.assessment_no || ''}`,
     })
     lastReportId.value = res.id
-    genProgress.value = '报告正在生成，请稍候…'
+    // 生成中由进度条统一展示，这里不再重复提示
+    genProgress.value = ''
+    // 立即切到「生成中」，进度由轮询更新
+    genStatus.status = 'generating'
+    genStatus.progress = 0
+    genStatus.current_step = '排队中'
     await pollPreview(res.id)
   } catch (e: any) {
     genProgress.value = ''
@@ -1776,10 +1878,14 @@ function sleep(ms: number) {
 }
 
 async function pollPreview(reportId: number) {
-  for (let i = 0; i < 40; i += 1) {
-    await sleep(1500)
+  for (let i = 0; i < 120; i += 1) {
+    await sleep(5000)
     try {
       const data = await previewReport(reportId)
+      // 同步进度到进度条
+      genStatus.status = data.status || genStatus.status
+      genStatus.progress = Number(data.progress || 0)
+      genStatus.current_step = data.current_step || genStatus.current_step
       if (data.status === 'completed') {
         // 报告统一为 Word 格式，不支持浏览器内嵌预览
         previewHtml.value = ''
@@ -1817,6 +1923,16 @@ function formatTime(v?: string | null) {
 <style scoped>
 /* 风险评估页的私有语义变量，值统一取自全局设计令牌，
    与全局主题保持一致（原先是独立的一套深蓝钢色，与主色脱节） */
+.gen-progress-bar { margin: 12px 0; }
+.gen-progress-step {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--fg-subtle);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gen-progress-tip { color: var(--fg-placeholder); }
 .risk-page {
   --brand: var(--fg-default);
   --accent: var(--accent-text);

@@ -75,19 +75,35 @@
             <el-form-item label="需特殊字符"><el-switch v-model="securityForm.require_special" /></el-form-item>
             <el-form-item label="密码有效期(天)">
               <el-input-number v-model="securityForm.max_age_days" :min="0" :max="365" />
+              <div class="lockout-tip">
+                密码使用超过 {{ securityForm.max_age_days }} 天后，用户下次登录将被强制要求修改密码；
+                填 0 表示不限制有效期。
+              </div>
             </el-form-item>
             <el-form-item label="登录失败锁定">
               <el-switch v-model="securityForm.lockout_enabled" />
-              <span v-if="securityForm.lockout_enabled" style="margin-left:12px">次数</span>
-              <el-input-number v-if="securityForm.lockout_enabled" v-model="securityForm.max_attempts" :min="3" :max="10" style="margin-left:4px" />
+              <template v-if="securityForm.lockout_enabled">
+                <span style="margin-left:12px">失败</span>
+                <el-input-number v-model="securityForm.max_attempts" :min="3" :max="10" style="margin-left:4px" />
+                <span style="margin-left:12px">次后锁定</span>
+                <el-input-number v-model="securityForm.lockout_minutes" :min="1" :max="1440" style="margin-left:4px" />
+                <span style="margin-left:4px">分钟</span>
+              </template>
+              <div v-if="securityForm.lockout_enabled" class="lockout-tip">
+                连续失败 {{ securityForm.max_attempts }} 次后，该账号将被锁定 {{ securityForm.lockout_minutes }} 分钟；
+                失败次数按 {{ securityForm.lockout_minutes }} 分钟的时间窗口统计，超出窗口后自动重新计数。
+              </div>
             </el-form-item>
             <el-form-item label="会话超时(分钟)">
               <el-input-number v-model="securityForm.timeout_minutes" :min="5" :max="1440" />
+              <div class="lockout-tip">
+                连续 {{ securityForm.timeout_minutes }} 分钟没有任何操作，会话自动失效并要求重新登录；
+                每次操作都会重新计时。
+              </div>
             </el-form-item>
-            <el-form-item label="IP白名单">
-              <el-switch v-model="securityForm.whitelist_enabled" />
+            <el-form-item>
+              <el-button type="primary" :loading="securitySaving" @click="saveSecuritySettings">保存设置</el-button>
             </el-form-item>
-            <el-form-item><el-button type="primary" @click="saveSecuritySettings">保存设置</el-button></el-form-item>
           </el-form>
         </el-tab-pane>
 
@@ -1072,6 +1088,7 @@ const handleThemeChange = (val: string | number | boolean | undefined) => {
 
 import { ref, reactive, onMounted, watch } from 'vue'
 import { themeMode, resolvedTheme, setTheme, type ThemeMode } from '@/composables/useTheme'
+import { extractErrorMessage } from '@/composables/useApiError'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { QuestionFilled } from '@element-plus/icons-vue'
@@ -1083,7 +1100,6 @@ import {
   getPasswordPolicy, updatePasswordPolicy,
   getLoginLockout, updateLoginLockout,
   getSessionTimeout, updateSessionTimeout,
-  getIpWhitelist, updateIpWhitelist,
   getApiKeys, createApiKey, deleteApiKey,
   getApiKeyScopeOptions, getApiKeyScopes, updateApiKeyScopes,
   getDataApps, createDataApp, deleteDataApp, testDataAppConnection,
@@ -1136,12 +1152,12 @@ const basicForm = reactive({
 })
 
 // 安全设置 - 值都是字符串，后端 SysSettings 存字符串
+const securitySaving = ref(false)
 const securityForm = reactive({
   min_length: 8, require_uppercase: true, require_lowercase: true,
   require_digit: true, require_special: false, max_age_days: 90,
-  lockout_enabled: true, max_attempts: 5,
+  lockout_enabled: true, max_attempts: 5, lockout_minutes: 30,
   timeout_minutes: 60,
-  whitelist_enabled: false,
 })
 
 const ldapForm = reactive({ enabled: false, host: '', port: 389, base_dn: '', bind_dn: '', bind_password: '', user_filter: '(uid={username})' })
@@ -1526,8 +1542,8 @@ async function testLdap() {
 async function loadSecuritySettings() {
   securityLoading.value = true
   try {
-    const [pp, lo, st, ip] = await Promise.all([
-      getPasswordPolicy(), getLoginLockout(), getSessionTimeout(), getIpWhitelist(),
+    const [pp, lo, st] = await Promise.all([
+      getPasswordPolicy(), getLoginLockout(), getSessionTimeout(),
     ])
     if (pp.data) {
       securityForm.min_length = parseInt(pp.data.min_length || '8')
@@ -1540,38 +1556,43 @@ async function loadSecuritySettings() {
     if (lo.data) {
       securityForm.lockout_enabled = lo.data.enabled === 'true'
       securityForm.max_attempts = parseInt(lo.data.max_attempts || '5')
+      securityForm.lockout_minutes = parseInt(lo.data.lockout_minutes || '30')
     }
     if (st.data) {
       securityForm.timeout_minutes = parseInt(st.data.timeout_minutes || '60')
-    }
-    if (ip.data) {
-      securityForm.whitelist_enabled = ip.data.enabled === 'true'
     }
   } finally { securityLoading.value = false }
 }
 
 async function saveSecuritySettings() {
-  await Promise.all([
-    updatePasswordPolicy({
-      min_length: String(securityForm.min_length),
-      require_uppercase: String(securityForm.require_uppercase),
-      require_lowercase: String(securityForm.require_lowercase),
-      require_digit: String(securityForm.require_digit),
-      require_special: String(securityForm.require_special),
-      max_age_days: String(securityForm.max_age_days),
-    }),
-    updateLoginLockout({
-      enabled: String(securityForm.lockout_enabled),
-      max_attempts: String(securityForm.max_attempts),
-    }),
-    updateSessionTimeout({
-      timeout_minutes: String(securityForm.timeout_minutes),
-    }),
-    updateIpWhitelist({
-      enabled: String(securityForm.whitelist_enabled),
-    }),
-  ])
-  ElMessage.success('安全设置已保存')
+  securitySaving.value = true
+  try {
+    await Promise.all([
+      updatePasswordPolicy({
+        min_length: String(securityForm.min_length),
+        require_uppercase: String(securityForm.require_uppercase),
+        require_lowercase: String(securityForm.require_lowercase),
+        require_digit: String(securityForm.require_digit),
+        require_special: String(securityForm.require_special),
+        max_age_days: String(securityForm.max_age_days),
+      }),
+      updateLoginLockout({
+        enabled: String(securityForm.lockout_enabled),
+        max_attempts: String(securityForm.max_attempts),
+        lockout_minutes: String(securityForm.lockout_minutes),
+      }),
+      updateSessionTimeout({
+        timeout_minutes: String(securityForm.timeout_minutes),
+      }),
+    ])
+    // 回读数据库中的真实配置，确保界面显示的就是已生效的值
+    await loadSecuritySettings()
+    ElMessage.success('安全设置已保存并生效')
+  } catch (e) {
+    ElMessage.error(extractErrorMessage(e, '安全设置保存失败，请重试'))
+  } finally {
+    securitySaving.value = false
+  }
 }
 
 // ===== 开放接口 =====
@@ -2642,6 +2663,15 @@ watch(() => route.query.tab, () => {
 
 .webhook-test-result.fail {
   color: var(--el-color-danger);
+}
+
+/* ─── 登录失败锁定说明 ─── */
+.lockout-tip {
+  width: 100%;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--fg-subtle);
 }
 
 /* ─── Webhook 关键字提示 ─── */

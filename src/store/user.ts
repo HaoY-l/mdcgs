@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { getMe, type UserInfo } from '@/api/auth'
+import { getMe, logout as logoutApi, type UserInfo } from '@/api/auth'
+import { clearAccessToken } from '@/utils/tokenStore'
 
 interface MenuItem {
   path: string
@@ -121,11 +122,18 @@ export const useUserStore = defineStore('user', () => {
     }
   }
 
-  function logout() {
+  async function logout() {
+    // 先让服务端撤销会话并清除 HttpOnly 刷新令牌 Cookie，
+    // 否则 Cookie 残留，刷新页面或新标签页会被静默自动登录。
+    try {
+      await logoutApi()
+    } catch {
+      // 令牌已失效等情况忽略，本地状态照常清理
+    }
     userInfo.value = null
     isLoggedIn.value = false
-    localStorage.removeItem('access_token')
-    localStorage.removeItem('refresh_token')
+    // 访问令牌只存在内存里，清掉即可
+    clearAccessToken()
   }
 
   return {

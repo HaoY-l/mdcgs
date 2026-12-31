@@ -127,6 +127,16 @@
             </button>
           </el-tooltip>
 
+          <el-tooltip content="更新日志" placement="bottom">
+            <button class="header-action-btn" @click="router.push('/changelog')">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 3v5h5" />
+                <path d="M3.05 13A9 9 0 106 5.3L3 8" />
+                <path d="M12 7v5l4 2" />
+              </svg>
+            </button>
+          </el-tooltip>
+
           <el-tooltip content="文档下载" placement="bottom">
             <button class="header-action-btn" @click="showDocsDialog = true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -149,6 +159,7 @@
             </span>
             <template #dropdown>
               <el-dropdown-menu>
+                <el-dropdown-item command="changelog">更新日志</el-dropdown-item>
                 <el-dropdown-item command="logout">退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -229,10 +240,33 @@
     <div v-if="docLoading" class="docs-loading">
       <span class="docs-loading-text">加载中...</span>
     </div>
-    <div v-else-if="docList.length === 0" class="docs-empty">
-      暂无可用文档
-    </div>
     <div v-else class="docs-list">
+      <!-- 更新日志：随前端产物发布的 md 文件，单独放在首位，点击进入更新日志页 -->
+      <div class="docs-item">
+        <div class="docs-item-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3v5h5" />
+            <path d="M3.05 13A9 9 0 106 5.3L3 8" />
+            <path d="M12 7v5l4 2" />
+          </svg>
+        </div>
+        <div class="docs-item-info">
+          <div class="docs-item-name">更新日志.md</div>
+          <div class="docs-item-meta">Markdown</div>
+        </div>
+        <button class="docs-download-btn" @click="router.push('/changelog')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          查看
+        </button>
+      </div>
+
+      <div v-if="docList.length === 0" class="docs-empty">
+        暂无可用文档
+      </div>
+
       <div
         v-for="doc in docList"
         :key="doc.name"
@@ -524,14 +558,18 @@ async function handleDownload(filename: string) {
 }
 
 function handleCommand(cmd: string) {
+  if (cmd === 'changelog') {
+    router.push('/changelog')
+    return
+  }
   if (cmd === 'logout') {
     ElMessageBox.confirm('确定要退出登录吗？', '确认', {
       confirmButtonText: '退出',
       cancelButtonText: '取消',
       type: 'warning',
     })
-      .then(() => {
-        userStore.logout()
+      .then(async () => {
+        await userStore.logout()
         router.push('/login')
       })
       .catch(() => {})

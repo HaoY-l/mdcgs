@@ -1,5 +1,6 @@
 import axios from 'axios'
 import router from '@/router'
+import { getAccessToken, setAccessToken, clearAccessToken } from '@/utils/tokenStore'
 
 // 说明：拦截器**不再弹任何错误提示**（顶部弹窗全部去掉）。
 //   错误一律由页面在页内展示（按钮下方 / 列表上方的行内提示条），
@@ -30,10 +31,25 @@ const AUTH_ENTRY_URLS = ['/auth/login', '/auth/ldap-login']
 // 由登录页在按钮下方行内展示（与其它登录提示同一个位置，不会重复弹）。
 const SESSION_EXPIRED_KEY = 'mdcgs_session_expired'
 
+// 通知服务端登出：撤销会话并清除 HttpOnly 刷新令牌 Cookie。
+// 用原生 axios 直连，避免再次进入 client 响应拦截器造成递归。
+function fireServerLogout() {
+  try {
+    const token = getAccessToken()
+    axios.post('/api/v1/auth/logout', {}, {
+      withCredentials: true,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    }).catch(() => { /* ignore */ })
+  } catch { /* ignore */ }
+}
+
 // 登出
 function doLogout(message?: string) {
-  localStorage.removeItem('access_token')
-  localStorage.removeItem('refresh_token')
+  // 先让服务端撤销会话并清除 HttpOnly 刷新令牌 Cookie，
+  // 否则 Cookie 残留，刷新页面会被静默自动登录
+  fireServerLogout()
+  // 访问令牌只存在内存里，清掉即可
+  clearAccessToken()
   if (message) {
     try { sessionStorage.setItem(SESSION_EXPIRED_KEY, message) } catch { /* ignore */ }
   }
@@ -42,17 +58,13 @@ function doLogout(message?: string) {
 
 // 刷新 Token
 async function refreshAccessToken(): Promise<string | null> {
-  const refreshToken = localStorage.getItem('refresh_token')
-  if (!refreshToken) return null
+  // 刷新令牌保存在服务端写入的 HttpOnly Cookie 里，前端既读不到也不需要传，
+  // 直接调用刷新接口即可；服务端会轮换 Cookie 并下发新的访问令牌。
   try {
-    const res = await axios.post('/api/v1/auth/refresh', { refresh_token: refreshToken })
+    const res = await axios.post('/api/v1/auth/refresh', {}, { withCredentials: true })
     if (res.data?.code === 0 && res.data?.data?.access_token) {
       const newToken = res.data.data.access_token
-      const newRefreshToken = res.data.data.refresh_token
-      localStorage.setItem('access_token', newToken)
-      if (newRefreshToken) {
-        localStorage.setItem('refresh_token', newRefreshToken)
-      }
+      setAccessToken(newToken)
       return newToken
     }
     return null
@@ -64,7 +76,7 @@ async function refreshAccessToken(): Promise<string | null> {
 // 请求拦截器 - 添加Token
 client.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('access_token')
+    const token = getAccessToken()
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
@@ -173,6 +185,18 @@ client.interceptors.response.use(
     }
   }
 )
+
+/**
+ * 恢复登录态（页面刷新 / 首次进入受保护路由时调用）
+ *
+ * 访问令牌只存在内存里，刷新页面后会丢失；此时用 HttpOnly Cookie 里的
+ * 刷新令牌静默换一个新的访问令牌。
+ */
+export async function ensureSession(): Promise<boolean> {
+  if (getAccessToken()) return true
+  const token = await refreshAccessToken()
+  return !!token
+}
 
 /** 供登录页读取：会话过期提示（行内展示用） */
 export const SESSION_EXPIRED_MSG_KEY = 'mdcgs_session_expired'

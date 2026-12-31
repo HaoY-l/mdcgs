@@ -251,6 +251,30 @@ export async function updateLoginLockout(data: Record<string, any>) {
 }
 
 // ============================================================
+// 登录渐进延迟设置
+// ============================================================
+
+export async function getLoginDelay() {
+  return client.get('/login-delay')
+}
+
+export async function updateLoginDelay(data: Record<string, any>) {
+  return client.put('/login-delay', data)
+}
+
+// ============================================================
+// 登录 IP 限流设置
+// ============================================================
+
+export async function getLoginRateLimit() {
+  return client.get('/login-rate-limit')
+}
+
+export async function updateLoginRateLimit(data: Record<string, any>) {
+  return client.put('/login-rate-limit', data)
+}
+
+// ============================================================
 // 会话超时设置
 // ============================================================
 

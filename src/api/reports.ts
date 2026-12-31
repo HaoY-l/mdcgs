@@ -1,4 +1,5 @@
 import client from './client'
+import { getAccessToken } from '@/utils/tokenStore'
 
 // ===== 报告中心 =====
 
@@ -70,7 +71,7 @@ export async function deleteReport(id: number) {
 
 /** 真实下载文件 */
 export async function downloadReport(id: number): Promise<void> {
-  const token = localStorage.getItem('access_token') || ''
+  const token = getAccessToken() || ''
   const response = await fetch(`/api/v1/reports/${id}/download`, {
     headers: { Authorization: `Bearer ${token}` },
   })

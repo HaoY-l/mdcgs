@@ -210,6 +210,7 @@
 </template>
 
 <script setup lang="ts">
+import { getAccessToken } from '@/utils/tokenStore'
 import { ref, reactive, onMounted, onUnmounted, nextTick, computed, watch } from 'vue'
 import * as echarts from 'echarts'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -514,7 +515,7 @@ async function handleCreateBackup() {
 
 async function handleDownloadBackup(row: BackupItem) {
   try {
-    const token = localStorage.getItem('access_token')
+    const token = getAccessToken()
     const response = await fetch(`/api/v1/monitor/backups/${row.id}/download`, {
       headers: { 'Authorization': `Bearer ${token}` },
     })
@@ -606,7 +607,7 @@ async function fetchLogContent() {
 
 async function handleDownloadLog(row: SystemLogItem) {
   try {
-    const token = localStorage.getItem('access_token')
+    const token = getAccessToken()
     const response = await fetch(`/api/v1/monitor/logs/download?log_name=${encodeURIComponent(row.name)}`, {
       headers: { 'Authorization': `Bearer ${token}` },
     })

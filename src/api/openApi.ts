@@ -1,4 +1,5 @@
 import client from './client'
+import { getAccessToken } from '@/utils/tokenStore'
 import { getSettings, updateSettings } from './system'
 
 // ===== 开放接口文档（后端 /open/v1/docs 提供，前端仅做展示） =====
@@ -162,7 +163,7 @@ export async function saveOpenApiAddressConfig(data: OpenApiAddressConfig): Prom
 export async function downloadOpenApiDoc(
   format: 'md' | 'pdf'
 ): Promise<{ degraded: boolean; actual: string }> {
-  const token = localStorage.getItem('access_token') || ''
+  const token = getAccessToken() || ''
   const response = await fetch(`/api/v1/open/v1/docs/export?format=${format}`, {
     headers: { Authorization: `Bearer ${token}` },
   })

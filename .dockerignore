@@ -6,6 +6,8 @@ components.d.ts
 .env
 .env.*
 *.md
+# 更新日志必须随镜像发布（页面要能拉到它），显式豁免
+!public/CHANGELOG.md
 .vscode
 *.log
 npm-debug.log*

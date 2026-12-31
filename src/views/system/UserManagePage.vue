@@ -24,14 +24,17 @@
       <el-table-column label="角色" min-width="120">
         <template #default="{ row }"><el-tag size="small">{{ row.role_name || '-' }}</el-tag></template>
       </el-table-column>
-      <el-table-column label="状态" min-width="80">
+      <el-table-column label="状态" min-width="150">
         <template #default="{ row }">
           <el-switch :model-value="row.status" :active-value="1" :inactive-value="0" size="small" @change="toggleUserStatus(row)" />
+          <el-tooltip v-if="row.locked" content="该账号因短时间内登录失败次数过多已被锁定，需管理员手动解除" placement="top">
+            <el-tag type="danger" size="small" style="margin-left: 6px">已锁定</el-tag>
+          </el-tooltip>
         </template>
       </el-table-column>
       <el-table-column prop="valid_until" label="有效期" min-width="160" />
       <el-table-column prop="created_at" label="创建时间" min-width="160" />
-      <el-table-column label="操作" min-width="200" fixed="right">
+      <el-table-column label="操作" min-width="260" fixed="right">
         <template #default="{ row }">
           <ActionColumn :actions="getUserActions(row)" />
         </template>
@@ -70,6 +73,36 @@
       </template>
     </el-dialog>
 
+    <el-dialog v-model="showLockDialog" title="登录锁定详情" width="640px">
+      <el-descriptions :column="2" border size="small" style="margin-bottom: 12px">
+        <el-descriptions-item label="用户账号">{{ lockInfo.username }}</el-descriptions-item>
+        <el-descriptions-item label="当前状态">
+          <el-tag :type="lockInfo.locked ? 'danger' : 'success'" size="small">{{ lockInfo.locked ? '已锁定' : '未锁定' }}</el-tag>
+        </el-descriptions-item>
+        <el-descriptions-item label="来源 IP">{{ lockInfo.ip_address || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="失败次数">{{ lockInfo.failed_count || 0 }}</el-descriptions-item>
+        <el-descriptions-item label="锁定截止">{{ lockInfo.locked_until || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="原因" :span="2">{{ lockInfo.reason || '-' }}</el-descriptions-item>
+      </el-descriptions>
+      <el-table :data="lockInfo.lockouts" size="small" empty-text="无锁定记录">
+        <el-table-column prop="ip_address" label="来源IP" min-width="130" />
+        <el-table-column prop="failed_count" label="失败次数" width="90" />
+        <el-table-column prop="locked_until" label="锁定截止" min-width="170" />
+        <el-table-column prop="reason" label="原因" min-width="200" show-overflow-tooltip />
+        <el-table-column label="状态" width="90">
+          <template #default="{ row }">
+            <el-tag :type="row.active ? 'danger' : 'info'" size="small">{{ row.active ? '锁定中' : '已解除' }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作人" min-width="100">
+          <template #default="{ row }">{{ row.unlocked_by || '-' }}</template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button @click="showLockDialog = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="showPasswordDialog" title="重置密码" width="400px">
       <el-form :model="passwordForm" label-width="80px">
         <el-form-item label="新密码" required>
@@ -87,7 +120,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getUsers, createUser, updateUser, deleteUser, toggleUserStatus as toggleUserStatusApi, resetUserPassword, getRoles } from '@/api/user'
+import { getUsers, createUser, updateUser, deleteUser, toggleUserStatus as toggleUserStatusApi, resetUserPassword, getRoles, unlockUser, getUserLockouts } from '@/api/user'
 import PageShell from '@/components/common/PageShell.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import ActionColumn from '@/components/common/ActionColumn.vue'
@@ -104,6 +137,8 @@ const showDialog = ref(false)
 const isEdit = ref(false)
 const editId = ref<number | null>(null)
 const showPasswordDialog = ref(false)
+const showLockDialog = ref(false)
+const lockInfo = ref<any>({ username: '', locked: false, lockouts: [], ip_address: '', failed_count: 0, locked_until: '', reason: '' })
 const passwordTarget = ref<any>(null)
 const passwordForm = reactive({ new_password: '' })
 const form = reactive({
@@ -229,9 +264,41 @@ function isLdapUser(row: any): boolean {
   return row?.auth_type === 'ldap'
 }
 
+/** 管理员解除登录锁定 */
+async function handleUnlock(row: any) {
+  try {
+    const res = await unlockUser(row.id)
+    ElMessage.success(res?.data?.message || '已解除登录锁定')
+    fetchUsers()
+  } catch (err: any) {
+    ElMessage.error(err?.response?.data?.message || '解锁失败')
+  }
+}
+
+/** 查看登录锁定详情（解释） */
+async function handleExplain(row: any) {
+  try {
+    const res = await getUserLockouts(row.id)
+    const data = res?.data || {}
+    const active = (data.lockouts || []).find((item: any) => item.active)
+    lockInfo.value = {
+      username: data.username || row.username,
+      locked: !!data.locked,
+      lockouts: data.lockouts || [],
+      ip_address: active?.ip_address || row.lock_info?.ip_address || '',
+      failed_count: active?.failed_count || row.lock_info?.failed_count || 0,
+      locked_until: active?.locked_until || row.lock_info?.locked_until || '',
+      reason: active?.reason || row.lock_info?.reason || '',
+    }
+    showLockDialog.value = true
+  } catch (err: any) {
+    ElMessage.error(err?.response?.data?.message || '获取锁定详情失败')
+  }
+}
+
 function getUserActions(row: any) {
   const ldapTip = '该账号为LDAP账号，密码由LDAP服务器管理，请在LDAP服务器上重置密码'
-  return [
+  const actions: any[] = [
     { label: '编辑', click: () => handleEdit(row) },
     {
       label: '重置密码',
@@ -239,8 +306,14 @@ function getUserActions(row: any) {
       disabledTip: ldapTip,
       click: () => handleResetPassword(row),
     },
-    { label: '删除', type: 'danger' as const, click: () => handleDelete(row) },
   ]
+  // 仅当账号处于锁定状态时才出现「解锁」「解释」
+  if (row.locked) {
+    actions.push({ label: '解锁', type: 'success' as const, click: () => handleUnlock(row) })
+    actions.push({ label: '解释', type: 'info' as const, click: () => handleExplain(row) })
+  }
+  actions.push({ label: '删除', type: 'danger' as const, click: () => handleDelete(row) })
+  return actions
 }
 
 onMounted(() => { fetchUsers(); fetchRoles() })

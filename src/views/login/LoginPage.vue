@@ -208,14 +208,13 @@ async function fetchCustomLogo() {
 
 onMounted(() => {
   fetchCustomLogo()
-  // 加载记住的账号密码
+  // 只记住账号：明文密码存 localStorage 等于把密码长期留在磁盘上，
+  // 同机任何人（或任意 XSS 脚本）都能读到，这里不再恢复密码。
   const savedUsername = localStorage.getItem('remembered_username')
-  const savedPassword = localStorage.getItem('remembered_password')
   if (savedUsername) loginForm.username = savedUsername
-  if (savedPassword) {
-    loginForm.password = savedPassword
-    rememberPassword.value = true
-  }
+  // 清理历史遗留的明文密码
+  localStorage.removeItem('remembered_password')
+  rememberPassword.value = false
   // 会话过期提示（由请求拦截器写入，这里行内展示，不弹窗）
   try {
     const expired = sessionStorage.getItem('mdcgs_session_expired')
@@ -268,14 +267,13 @@ async function handleLogin() {
     }
     // 记住登录模式
     localStorage.setItem('mdcgs_login_mode', isLdapLogin.value ? 'ldap' : 'local')
-    // 记住密码
+    // 只记住账号，不保存明文密码
     if (rememberPassword.value) {
       localStorage.setItem('remembered_username', loginForm.username)
-      localStorage.setItem('remembered_password', loginForm.password)
     } else {
       localStorage.removeItem('remembered_username')
-      localStorage.removeItem('remembered_password')
     }
+    localStorage.removeItem('remembered_password')
     const mustChangePassword = res.data?.must_change_password === 1
     // 登录本身已成功；获取用户信息失败不应被当成「登录失败」，
     // 否则真实原因（如会话异常）会被覆盖成一句笼统的提示。

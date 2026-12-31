@@ -90,15 +90,49 @@
                 <span style="margin-left:4px">分钟</span>
               </template>
               <div v-if="securityForm.lockout_enabled" class="lockout-tip">
-                连续失败 {{ securityForm.max_attempts }} 次后，该账号将被锁定 {{ securityForm.lockout_minutes }} 分钟；
-                失败次数按 {{ securityForm.lockout_minutes }} 分钟的时间窗口统计，超出窗口后自动重新计数。
+                {{ securityForm.lockout_minutes }} 分钟内累计失败 {{ securityForm.max_attempts }} 次后，该账号将被锁定
+                {{ securityForm.lockout_minutes }} 分钟。
+                计数不是从第一次失败起算：同一窗口内此前的失败同样计入，任意一次登录成功即清零重新计数。
+                锁定维度为「账号 + 来源IP」，不影响该账号在其他来源的登录。
+              </div>
+            </el-form-item>
+            <el-form-item label="登录失败渐进延迟">
+              <el-switch v-model="securityForm.delay_enabled" />
+              <template v-if="securityForm.delay_enabled">
+                <span style="margin-left:12px">基础</span>
+                <el-input-number v-model="securityForm.delay_base_seconds" :min="1" :max="60" style="margin-left:4px" />
+                <span style="margin-left:12px">秒</span>
+                <span style="margin-left:12px">上限</span>
+                <el-input-number v-model="securityForm.delay_max_seconds" :min="5" :max="600" style="margin-left:4px" />
+                <span style="margin-left:4px">秒</span>
+              </template>
+              <div v-if="securityForm.delay_enabled" class="lockout-tip">
+                密码错误次数越多，后续尝试需要等待越久：第 N 次失败后等待 2^N 倍基础秒数，
+                最多 {{ securityForm.delay_max_seconds }} 秒。关闭后密码错误立即返回，不再等待。
+              </div>
+            </el-form-item>
+            <el-form-item label="登录 IP 限流">
+              <el-switch v-model="securityForm.rate_limit_enabled" />
+              <template v-if="securityForm.rate_limit_enabled">
+                <span style="margin-left:12px">同一 IP 每</span>
+                <el-input-number v-model="securityForm.rate_limit_per_ip" :min="5" :max="200" style="margin-left:4px" />
+                <span style="margin-left:12px">次 /</span>
+                <el-input-number v-model="securityForm.rate_limit_window_seconds" :min="60" :max="3600" style="margin-left:4px" />
+                <span style="margin-left:4px">秒</span>
+              </template>
+              <div v-if="securityForm.rate_limit_enabled" class="lockout-tip">
+                同一 IP 在 {{ securityForm.rate_limit_window_seconds }} 秒窗口内登录尝试超过
+                {{ securityForm.rate_limit_per_ip }} 次即被拒绝，用于防止撞库与批量扫号。
+                与「登录失败锁定」互补且互相独立：锁定管账号深度（账号 + 来源IP），此项管 IP 广度。
               </div>
             </el-form-item>
             <el-form-item label="会话超时(分钟)">
-              <el-input-number v-model="securityForm.timeout_minutes" :min="5" :max="1440" />
+              <el-input-number v-model="securityForm.timeout_minutes" :min="5" :max="480" />
               <div class="lockout-tip">
                 连续 {{ securityForm.timeout_minutes }} 分钟没有任何操作，会话自动失效并要求重新登录；
-                每次操作都会重新计时。
+                每次操作都会重新计时（滑动窗口）。单个会话最长存活
+                {{ Math.min(securityForm.timeout_minutes * 8, 1440) }} 分钟
+                （空闲超时的 8 倍，上限 24 小时），到期必须重新登录。
               </div>
             </el-form-item>
             <el-form-item>
@@ -1099,6 +1133,8 @@ import {
   getLdapSettings, updateLdapSettings, testLdapConnection,
   getPasswordPolicy, updatePasswordPolicy,
   getLoginLockout, updateLoginLockout,
+  getLoginDelay, updateLoginDelay,
+  getLoginRateLimit, updateLoginRateLimit,
   getSessionTimeout, updateSessionTimeout,
   getApiKeys, createApiKey, deleteApiKey,
   getApiKeyScopeOptions, getApiKeyScopes, updateApiKeyScopes,
@@ -1151,12 +1187,14 @@ const basicForm = reactive({
   system_name: 'MDCGS',
 })
 
-// 安全设置 - 值都是字符串，后端 SysSettings 存字符串
+// 安全设置 - 后端返回的是规范化后的生效值（布尔为 true/false，数字为 number）
 const securitySaving = ref(false)
 const securityForm = reactive({
   min_length: 8, require_uppercase: true, require_lowercase: true,
   require_digit: true, require_special: false, max_age_days: 90,
   lockout_enabled: true, max_attempts: 5, lockout_minutes: 30,
+  delay_enabled: true, delay_base_seconds: 2, delay_max_seconds: 30,
+  rate_limit_enabled: true, rate_limit_per_ip: 20, rate_limit_window_seconds: 300,
   timeout_minutes: 60,
 })
 
@@ -1542,24 +1580,35 @@ async function testLdap() {
 async function loadSecuritySettings() {
   securityLoading.value = true
   try {
-    const [pp, lo, st] = await Promise.all([
-      getPasswordPolicy(), getLoginLockout(), getSessionTimeout(),
+    const [pp, lo, dl, rl, st] = await Promise.all([
+      getPasswordPolicy(), getLoginLockout(), getLoginDelay(),
+      getLoginRateLimit(), getSessionTimeout(),
     ])
     if (pp.data) {
-      securityForm.min_length = parseInt(pp.data.min_length || '8')
-      securityForm.require_uppercase = pp.data.require_uppercase === 'true'
-      securityForm.require_lowercase = pp.data.require_lowercase === 'true'
-      securityForm.require_digit = pp.data.require_digit === 'true'
-      securityForm.require_special = pp.data.require_special === 'true'
-      securityForm.max_age_days = parseInt(pp.data.max_age_days || '90')
+      securityForm.min_length = Number(pp.data.min_length ?? 8)
+      securityForm.require_uppercase = !!pp.data.require_uppercase
+      securityForm.require_lowercase = !!pp.data.require_lowercase
+      securityForm.require_digit = !!pp.data.require_digit
+      securityForm.require_special = !!pp.data.require_special
+      securityForm.max_age_days = Number(pp.data.max_age_days ?? 90)
     }
     if (lo.data) {
-      securityForm.lockout_enabled = lo.data.enabled === 'true'
-      securityForm.max_attempts = parseInt(lo.data.max_attempts || '5')
-      securityForm.lockout_minutes = parseInt(lo.data.lockout_minutes || '30')
+      securityForm.lockout_enabled = !!lo.data.enabled
+      securityForm.max_attempts = Number(lo.data.max_attempts ?? 5)
+      securityForm.lockout_minutes = Number(lo.data.lockout_minutes ?? 30)
+    }
+    if (dl.data) {
+      securityForm.delay_enabled = !!dl.data.enabled
+      securityForm.delay_base_seconds = Number(dl.data.base_seconds ?? 2)
+      securityForm.delay_max_seconds = Number(dl.data.max_seconds ?? 30)
+    }
+    if (rl.data) {
+      securityForm.rate_limit_enabled = !!rl.data.enabled
+      securityForm.rate_limit_per_ip = Number(rl.data.per_ip ?? 20)
+      securityForm.rate_limit_window_seconds = Number(rl.data.window_seconds ?? 300)
     }
     if (st.data) {
-      securityForm.timeout_minutes = parseInt(st.data.timeout_minutes || '60')
+      securityForm.timeout_minutes = Number(st.data.timeout_minutes ?? 60)
     }
   } finally { securityLoading.value = false }
 }
@@ -1569,20 +1618,30 @@ async function saveSecuritySettings() {
   try {
     await Promise.all([
       updatePasswordPolicy({
-        min_length: String(securityForm.min_length),
-        require_uppercase: String(securityForm.require_uppercase),
-        require_lowercase: String(securityForm.require_lowercase),
-        require_digit: String(securityForm.require_digit),
-        require_special: String(securityForm.require_special),
-        max_age_days: String(securityForm.max_age_days),
+        min_length: securityForm.min_length,
+        require_uppercase: securityForm.require_uppercase,
+        require_lowercase: securityForm.require_lowercase,
+        require_digit: securityForm.require_digit,
+        require_special: securityForm.require_special,
+        max_age_days: securityForm.max_age_days,
       }),
       updateLoginLockout({
-        enabled: String(securityForm.lockout_enabled),
-        max_attempts: String(securityForm.max_attempts),
-        lockout_minutes: String(securityForm.lockout_minutes),
+        enabled: securityForm.lockout_enabled,
+        max_attempts: securityForm.max_attempts,
+        lockout_minutes: securityForm.lockout_minutes,
+      }),
+      updateLoginDelay({
+        enabled: securityForm.delay_enabled,
+        base_seconds: securityForm.delay_base_seconds,
+        max_seconds: securityForm.delay_max_seconds,
+      }),
+      updateLoginRateLimit({
+        enabled: securityForm.rate_limit_enabled,
+        per_ip: securityForm.rate_limit_per_ip,
+        window_seconds: securityForm.rate_limit_window_seconds,
       }),
       updateSessionTimeout({
-        timeout_minutes: String(securityForm.timeout_minutes),
+        timeout_minutes: securityForm.timeout_minutes,
       }),
     ])
     // 回读数据库中的真实配置，确保界面显示的就是已生效的值

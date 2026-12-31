@@ -801,6 +801,7 @@
 </template>
 
 <script setup lang="ts">
+import { getAccessToken } from '@/utils/tokenStore'
 import { levelLabel } from '@/composables/useLevels'
 import { ref, reactive, computed, watch, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -1029,7 +1030,7 @@ async function clearAsset(slot: RiskAssetSlot) {
 async function loadAssetPreview(slot: RiskAssetSlot) {
   if (!assessmentId.value) return
   try {
-    const token = localStorage.getItem('access_token') || ''
+    const token = getAccessToken() || ''
     const resp = await fetch(riskAssetUrl(assessmentId.value, slot), {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })

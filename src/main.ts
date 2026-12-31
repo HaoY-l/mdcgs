@@ -1,5 +1,4 @@
 import { createApp } from 'vue'
-import { createPinia } from 'pinia'
 import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
 /* Element Plus 暗色变量（.dark 作用域），需在 global.css 之前引入，
@@ -9,12 +8,13 @@ import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
 
 import App from './App.vue'
 import router from './router'
+import { pinia } from './store/pinia'
 import './assets/styles/global.css'
 import { initTheme } from './composables/useTheme'
 
 const app = createApp(App)
 
-app.use(createPinia())
+app.use(pinia)
 app.use(router)
 app.use(ElementPlus, { locale: zhCn as any })
 

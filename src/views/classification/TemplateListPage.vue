@@ -191,6 +191,7 @@
 </template>
 
 <script setup lang="ts">
+import { getAccessToken } from '@/utils/tokenStore'
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -451,7 +452,7 @@ function handleCancelImport() {
 
 async function handleDownloadTemplate() {
   try {
-    const token = localStorage.getItem('access_token')
+    const token = getAccessToken()
     const response = await fetch('/api/v1/templates/import/template', {
       headers: { Authorization: `Bearer ${token}` },
     })

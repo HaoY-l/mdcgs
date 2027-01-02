@@ -383,7 +383,7 @@ interface ApiKeyItem {
   name: string
   key_preview: string
   is_active: boolean
-  /** 该密钥被开放的接口 ID 列表；为空表示开放全部开放接口 */
+  /** 该密钥被开放的接口 ID 列表；为空表示未授权任何接口（fail-closed） */
   endpoints?: string[]
 }
 
@@ -514,11 +514,10 @@ function debugState(ep: OpenApiEndpoint): DebugState {
   return debugStates[ep.id]
 }
 
-/** 密钥是否被开放该接口（未配置授权时视为开放全部） */
+/** 密钥是否被开放该接口（fail-closed：未授权任何接口时均不允许） */
 function keyAllowed(key: ApiKeyItem, ep: OpenApiEndpoint): boolean {
   if (!ep.auth) return true
   const list = key.endpoints || []
-  if (!list.length) return true
   return list.includes(ep.id)
 }
 

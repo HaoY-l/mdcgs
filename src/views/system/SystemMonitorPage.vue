@@ -103,7 +103,7 @@
                     <p style="margin: 8px 0 0; color: var(--success-text); font-size: 12px;">💡 建议定期做 MySQL 全量备份以保护业务数据</p>
                   </div>
                 </el-popover>
-                <el-button type="primary" size="small" @click="handleCreateBackup" :loading="backupLoading">创建备份</el-button>
+                <el-button v-if="canEditSetting" type="primary" size="small" @click="handleCreateBackup" :loading="backupLoading">创建备份</el-button>
               </div>
             </div>
           </template>
@@ -113,9 +113,12 @@
             <el-table-column prop="created_at" label="创建时间" width="170" />
             <el-table-column label="操作" width="200" fixed="right">
               <template #default="row">
-                <el-button link type="primary" size="small" @click="handleDownloadBackup(row.row as BackupItem)">下载</el-button>
-                <el-button link type="warning" size="small" @click="handleRestoreBackup(row.row as BackupItem)">恢复</el-button>
-                <el-button link type="danger" size="small" @click="handleDeleteBackup(row.row as BackupItem)">删除</el-button>
+                <template v-if="canEditSetting">
+                  <el-button link type="primary" size="small" @click="handleDownloadBackup(row.row as BackupItem)">下载</el-button>
+                  <el-button link type="warning" size="small" @click="handleRestoreBackup(row.row as BackupItem)">恢复</el-button>
+                  <el-button link type="danger" size="small" @click="handleDeleteBackup(row.row as BackupItem)">删除</el-button>
+                </template>
+                <span v-else class="text-muted">仅查看</span>
               </template>
             </el-table-column>
           </el-table>
@@ -146,7 +149,7 @@
               <template #default="row">
                 <el-button link type="primary" size="small" @click="handleViewLog(row.row as SystemLogItem)">查看</el-button>
                 <el-button link type="primary" size="small" @click="handleDownloadLog(row.row as SystemLogItem)">下载</el-button>
-                <el-button link type="danger" size="small" @click="handleDeleteLog(row.row as SystemLogItem)">删除</el-button>
+                <el-button v-if="canEditSetting" link type="danger" size="small" @click="handleDeleteLog(row.row as SystemLogItem)">删除</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -211,6 +214,7 @@
 
 <script setup lang="ts">
 import { getAccessToken } from '@/utils/tokenStore'
+import { useUserStore } from '@/store/user'
 import { ref, reactive, onMounted, onUnmounted, nextTick, computed, watch } from 'vue'
 import * as echarts from 'echarts'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -231,6 +235,9 @@ import {
 } from '@/api/system'
 import { cssVar } from '@/utils/css-var'
 import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT, onThemeChange, tooltipConfig, gradient } from '@/utils/chart-palette'
+
+const userStore = useUserStore()
+const canEditSetting = computed(() => userStore.hasPermission('setting_edit'))
 
 const activeTab = ref('status')
 const backupLoading = ref(false)

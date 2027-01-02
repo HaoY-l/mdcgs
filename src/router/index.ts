@@ -273,18 +273,25 @@ router.beforeEach(async (to, _from, next) => {
     }
   }
 
+  const userStore = useUserStore(pinia)
+  if (!userStore.userInfo) {
+    try {
+      await userStore.fetchUserInfo()
+    } catch {
+      next('/login')
+      return
+    }
+  }
+
+  // 强制改密：后端会拦截除改密相关外的全部接口，这里同步收敛到改密页
+  if (userStore.userInfo?.must_change_password === 1) {
+    next('/force-change-password')
+    return
+  }
+
   // 权限校验：路由声明了 permission 的页面，必须具备对应权限
   const need = to.meta.permission
   if (need) {
-    const userStore = useUserStore(pinia)
-    if (!userStore.userInfo) {
-      try {
-        await userStore.fetchUserInfo()
-      } catch {
-        next('/login')
-        return
-      }
-    }
     const allowed = userStore.userInfo?.role_code === 'ADMIN' || userStore.hasPermission(need)
     if (!allowed) {
       next('/403')

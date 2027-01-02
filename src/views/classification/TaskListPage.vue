@@ -243,9 +243,19 @@ async function handleDeleteTask(row: any) {
 
 // ===== 批量操作 =====
 
+// 任务名是用户输入，拼进 dangerouslyUseHTMLString 的弹窗前必须做 HTML 转义
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
 async function handleBatchStart() {
   try {
-    const names = selectedTasks.value.map(t => `"${t.name}"`).join('、')
+    const names = selectedTasks.value.map(t => `"${escapeHtml(t.name)}"`).join('、')
     await ElMessageBox.confirm(`确定启动以下 ${selectedTaskIds.value.length} 个任务？<br>${names}`, '批量启动', {
       type: 'info',
       dangerouslyUseHTMLString: true,
@@ -282,7 +292,7 @@ async function handleBatchStart() {
 
 async function handleBatchStop() {
   try {
-    const names = selectedTasks.value.map(t => `"${t.name}"`).join('、')
+    const names = selectedTasks.value.map(t => `"${escapeHtml(t.name)}"`).join('、')
     await ElMessageBox.confirm(`确定停止以下 ${selectedTaskIds.value.length} 个任务？<br>${names}`, '批量停止', {
       type: 'warning',
       dangerouslyUseHTMLString: true,
@@ -321,7 +331,7 @@ const batchDeleting = ref(false)
 
 async function handleBatchDelete() {
   try {
-    const names = selectedTasks.value.map(t => `"${t.name}"`).join('、')
+    const names = selectedTasks.value.map(t => `"${escapeHtml(t.name)}"`).join('、')
     await ElMessageBox.confirm(
       `确定删除以下 ${selectedTaskIds.value.length} 个任务？<br><span style="color:red">此操作不可恢复！</span><br>${names}`,
       '批量删除',

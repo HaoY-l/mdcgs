@@ -20,6 +20,9 @@
         <el-button type="primary" size="large" :loading="loading" @click="handleSubmit">
           确认修改
         </el-button>
+        <el-button size="large" :disabled="loading" @click="handleLogout">
+          退出登录 / 切换账号
+        </el-button>
       </div>
     </div>
   </div>
@@ -30,14 +33,17 @@ import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { changePassword } from '@/api/auth'
+import { useUserStore } from '@/store/user'
+import { loadLevels, loadLevelDisplayMode } from '@/composables/useLevels'
 import { CHART_BG, CHART_BORDER, CHART_SEMANTIC, CHART_TEXT } from '@/utils/chart-palette'
 
 const router = useRouter()
+const userStore = useUserStore()
 const formRef = ref()
 const loading = ref(false)
 
 const form = reactive({
-  old_password: 'admin123',
+  old_password: '',
   new_password: '',
   confirm_password: '',
 })
@@ -62,6 +68,11 @@ const rules = {
   ],
 }
 
+async function handleLogout() {
+  await userStore.logout()
+  router.replace('/login')
+}
+
 async function handleSubmit() {
   if (!formRef.value) return
   const valid = await formRef.value.validate().catch(() => false)
@@ -70,10 +81,20 @@ async function handleSubmit() {
   loading.value = true
   try {
     await changePassword(form.old_password, form.new_password)
+    // 刷新用户信息，清除 must_change_password 标记，避免路由守卫再次拦回改密页
+    try {
+      await userStore.fetchUserInfo()
+    } catch {
+      // 获取失败时清空缓存，路由守卫会重新拉取最新的 must_change_password 状态
+      userStore.userInfo = null
+    }
+    // 强制改密期间业务接口被后端拦截，分级数据未加载成功，改密后补拉一次
+    loadLevels(true)
+    loadLevelDisplayMode(true)
     ElMessage.success('密码修改成功，现在可以正常使用系统')
     router.push('/')
   } catch (err: any) {
-    ElMessage.error(err?.response?.data?.message || '修改失败')
+    ElMessage.error(err?.response?.data?.message || err?.message || '修改失败')
   } finally {
     loading.value = false
   }
@@ -108,12 +129,16 @@ async function handleSubmit() {
 }
 .card-footer {
   margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 .card-footer .el-button {
   width: 100%;
   height: 44px;
   font-size: 15px;
   font-weight: 600;
+  margin-left: 0;
 }
 :deep(.el-input__wrapper) {
   background: CHART_TEXT.default();

@@ -199,11 +199,11 @@
           </el-form>
           <el-table :data="apiKeys" stripe v-loading="apiLoading" style="margin-bottom:16px">
             <el-table-column prop="name" label="密钥名称" min-width="120" />
-            <el-table-column prop="key_preview" label="密钥预览" min-width="200" />
+            <el-table-column prop="key_preview" label="密钥标识" min-width="200" />
             <el-table-column label="可调用接口" min-width="200">
               <template #default="{ row }">
                 <span v-if="!row.endpoints || !row.endpoints.length" style="color: var(--el-text-color-secondary)">
-                  全部开放接口
+                  未授权任何接口
                 </span>
                 <template v-else>
                   <el-tag
@@ -979,7 +979,7 @@
                   <el-form-item label="签名密钥">
                     <el-input
                       v-model="notifyForm.webhook_secret"
-                      placeholder="选填，填写后请求头带 X-MDCGS-Signature"
+                      :placeholder="notifyForm.hasWebhookSecret ? '已配置，留空表示不修改' : '选填，填写后请求头带 X-MDCGS-Signature'"
                       maxlength="200"
                     />
                   </el-form-item>
@@ -1092,7 +1092,7 @@
   <!-- 密钥可调用接口配置弹窗 -->
   <el-dialog v-model="scopeDialogVisible" title="配置密钥可调用接口" width="640px">
     <div style="font-size: 12px; color: var(--el-text-color-secondary); margin-bottom: 12px">
-      勾选该密钥允许调用的开放接口。不勾选任何接口表示开放全部开放接口（与未配置时行为一致）。
+      勾选该密钥允许调用的开放接口（至少勾选一个）。未勾选的接口该密钥将无法调用。
     </div>
     <el-checkbox-group v-model="scopeSelected" style="display: flex; flex-direction: column; gap: 8px">
       <el-checkbox
@@ -1250,7 +1250,7 @@ interface NotifyTargetItem {
   position?: string
   department?: string
   webhook_url?: string
-  webhook_secret?: string
+  has_webhook_secret?: boolean
   webhook_protocol?: string
   last_test_ok?: number
   last_test_msg?: string
@@ -1279,6 +1279,7 @@ const notifyForm = reactive({
   department: '',
   webhook_url: '',
   webhook_secret: '',
+  hasWebhookSecret: false,
   webhook_protocol: 'dingtalk',
   enabledBool: true,
   remark: '',
@@ -1327,7 +1328,9 @@ function openNotifyForm(row?: NotifyTargetItem) {
       position: row.position || '',
       department: row.department || '',
       webhook_url: row.webhook_url || '',
-      webhook_secret: row.webhook_secret || '',
+      // 服务端不再回传密钥明文：留空表示不修改，仅输入新值时才提交
+      webhook_secret: '',
+      hasWebhookSecret: !!row.has_webhook_secret,
       webhook_protocol: row.webhook_protocol || 'dingtalk',
       enabledBool: !!row.enabled,
       remark: row.remark || '',
@@ -1336,7 +1339,7 @@ function openNotifyForm(row?: NotifyTargetItem) {
     Object.assign(notifyForm, {
       id: null, name: '', target_type: 'person',
       email: '', phone: '', position: '', department: '',
-      webhook_url: '', webhook_secret: '', webhook_protocol: 'dingtalk', enabledBool: true, remark: '',
+      webhook_url: '', webhook_secret: '', hasWebhookSecret: false, webhook_protocol: 'dingtalk', enabledBool: true, remark: '',
     })
   }
   notifyFormVisible.value = true
@@ -1361,7 +1364,8 @@ async function handleSaveTarget() {
       position: notifyForm.position || null,
       department: notifyForm.department || null,
       webhook_url: notifyForm.webhook_url || null,
-      webhook_secret: notifyForm.webhook_secret || null,
+      // 仅在输入了新密钥时才提交；不提交该字段时后端保持原值
+      ...(notifyForm.webhook_secret ? { webhook_secret: notifyForm.webhook_secret } : {}),
       webhook_protocol: notifyForm.webhook_protocol,
       enabled: notifyForm.enabledBool ? 1 : 0,
       remark: notifyForm.remark || null,
@@ -1694,6 +1698,10 @@ async function openScopeDialog(row: any) {
 /** 保存密钥的接口授权 */
 async function saveScope() {
   if (scopeKeyId.value === null) return
+  if (!scopeSelected.value.length) {
+    ElMessage.warning('请至少勾选一个接口')
+    return
+  }
   scopeSaving.value = true
   try {
     await updateApiKeyScopes(scopeKeyId.value, scopeSelected.value)

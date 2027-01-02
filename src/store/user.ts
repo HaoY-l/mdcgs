@@ -104,8 +104,9 @@ export const useUserStore = defineStore('user', () => {
     return filterMenu(ALL_MENU_ITEMS, userInfo.value.permissions)
   })
 
-  // 权限检查辅助函数
+  // 权限检查辅助函数（与后端 PermissionChecker、菜单计算口径一致：ADMIN 拥有全部权限）
   function hasPermission(perm: string): boolean {
+    if (userInfo.value?.role_code === 'ADMIN') return true
     return !!userInfo.value?.permissions?.[perm]
   }
 
